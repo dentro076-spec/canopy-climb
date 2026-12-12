@@ -69,7 +69,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 26</small>
+    <small style="opacity:.6">Version 27</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -1557,6 +1557,7 @@ function shrinkTextures(root, max){
     }
   });
 }
+function frontOnly(root){ root.traverse(o=>{ if(o.isMesh) for(const m of [].concat(o.material)){ m.side = THREE.FrontSide; m.needsUpdate = true; } }); }
 function decodeB64(id){
   const el = document.getElementById(id); if(!el) return null;
   const txt = el.textContent.trim(); el.remove();          // free the big text right away
@@ -1573,6 +1574,7 @@ function loadModels(){
       const bb = new THREE.Box3().setFromObject(sc);
       playerModel = {scene:sc, eyeY: bb.max.y*0.87};
       if(isQuest) shrinkTextures(sc, 1024);
+      frontOnly(sc);
       clearOthers();
     }, e=>console.warn('player model failed', e));
   }catch(e){ console.warn(e); }
@@ -1582,6 +1584,7 @@ function loadModels(){
       const clips = {}; for(const c of g.animations) clips[c.name] = c;
       grinner = {scene:g.scene, clips};
       if(isQuest) shrinkTextures(g.scene, 1024);
+      frontOnly(g.scene);
       dressStatues();
     }, e=>console.warn('monster model failed', e));
   }catch(e){ console.warn(e); }
@@ -1594,6 +1597,7 @@ function loadModels(){
       sc.scale.multiplyScalar(2.0/(h||1)); sc.updateMatrixWorld(true);
       weaverModel = {scene:sc, clips};
       if(isQuest) shrinkTextures(sc, 1024);
+      frontOnly(sc);
     }, e=>console.warn('weaver model failed', e));
   }catch(e){ console.warn(e); }
 }
@@ -1721,6 +1725,7 @@ function killPlayer(m, reason){
   if(dead) return;
   dead = true; m.state = 'kill';
   camera.getWorldPosition(head);
+  { const dx = m.pos.x-head.x, dz = m.pos.z-head.z, d = Math.hypot(dx,dz)||1; if(d < 1.7){ m.pos.x = head.x + dx/d*1.7; m.pos.z = head.z + dz/d*1.7; } }
   m.yaw = Math.atan2(head.x-m.pos.x, head.z-m.pos.z); m.root.rotation.y = m.yaw;
   playAnim(m, 'Kill', 0.1);
   scream(); buzzAll(1, 800);
@@ -2383,7 +2388,7 @@ function updateCurse(now){
     const hm2 = curse.m; curse.m = null;
     stopCurse(); setRedWorld(true); redStay = true;
     camera.getWorldPosition(head); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-    const p = head.clone().addScaledVector(fwd, 1.1); p.y = head.y - 2.05;
+    const p = head.clone().addScaledVector(fwd, 1.7); p.y = head.y - 2.05;
     if(hm2){ for(const l of hm2.limbs){ l.s.scale.copy(l.s0); l.e.scale.copy(l.e0); } hm2.onPose = null; hm2.state = 'wander'; hm2.pos.copy(p); if(hm2.act.Idle) hm2.act.Idle.timeScale = 1; killPlayer(hm2, '????'); return; }
     const m = spawnMonster(p, {});
     if(m){
@@ -2819,6 +2824,7 @@ function weaverTick(dt, now){
         // caught
         wev.phase = 'caught'; wev.t = now; dead = true; stopRushMusic();
         poseWeaverArms(w, 1); w.pos.y = 0;
+        { const dx = w.pos.x-head.x, dz = w.pos.z-head.z, dd = Math.hypot(dx,dz)||1; if(dd < 1.7){ w.pos.x = head.x + dx/dd*1.7; w.pos.z = head.z + dz/dd*1.7; } }
         w.yaw = Math.atan2(head.x-w.pos.x, head.z-w.pos.z); w.root.rotation.y = w.yaw;
         playAnim(w, 'Kill', 0.1);
         if(mode==='flat'){ yaw = Math.atan2(-(w.pos.x-head.x), -(w.pos.z-head.z)); pitch = 0.1; }
