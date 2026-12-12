@@ -70,7 +70,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 33</small>
+    <small style="opacity:.6">Version 34</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -147,7 +147,7 @@ renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xf3b98f, 30, 95);
+scene.fog = new THREE.Fog(0xf3b98f, 45, 160);
 const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.05, 400);
 const rig = new THREE.Group();
 rig.add(camera);
@@ -205,7 +205,7 @@ sun.position.set(-25,22,-20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:120});
-scene.add(sun);
+scene.add(sun); scene.add(sun.target);
 
 // ================= world (every solid is a box collider) =================
 const ANISO = renderer.capabilities.getMaxAnisotropy();
@@ -270,8 +270,8 @@ function solid(x,y,z,w,h,d,color,mesh,bounce=false,ts=2){
   return m;
 }
 const JUNGLE = beginLoc('jungle'); boxes = JUNGLE.boxes;
-solid(0,-0.5,0,80,1,80,M.grass);
-for(const [x,z,w,d] of [[0,-40,80,1],[0,40,80,1],[-40,0,1,80],[40,0,1,80]]) solid(x,2,z,w,4,d,M.fence);
+solid(0,-0.5,0,224,1,224,M.grass);
+for(const [x,z,w,d] of [[0,-111,224,1],[0,111,224,1],[-111,0,1,224],[111,0,1,224]]) solid(x,2,z,w,4,d,M.fence);
 
 const barkMat = M.bark;
 const leafMats = [0xffffff,0xd8f0c0,0xb8d8b0].map(c=>std({map:TEX.leaf, color:c, roughness:0.9}));
@@ -538,6 +538,7 @@ function turnRig(a){
 }
 function vrStep(dt, now){
   simT += dt;
+  if(zipRide){ rig.updateMatrixWorld(true); camera.getWorldPosition(head); for(const h of hands) if(h.src){ updateHand(h); h.touching = false; } return; }
   const anyTouching = hands.some(h=>h.touching);
   if(!anyTouching){
     vel.y -= GRAV*dt;
@@ -635,6 +636,7 @@ let walkSpeed = LS.get('canopyWalk', 6.5);
 const keys = {}, joy = {x:0,y:0};
 function flatStep(dt, now){
   simT += dt;
+  if(zipRide){ rig.rotation.set(0,yaw,0); camera.rotation.set(pitch,0,0); rig.updateMatrixWorld(true); return; }
   // touch hand pads
   if(isTouch && touchStyle==='hands'){
     const planted = pads.some(pd=>pd.pid!==null);
@@ -706,7 +708,7 @@ addEventListener('keydown', e=>{
     if(e.code==='Space'){ jumpReq=true; e.preventDefault(); }
     if(e.code==='KeyR' && gameMode!=='school' && gameMode!=='survival') respawn();
     if(e.code==='Escape'){ if(panelKind) closePanel(); else openMenu(); }
-    if(e.code==='KeyE' && nearStatueFlat && !dead) openPanel('statue');
+    if(e.code==='KeyE' && !dead){ if(nearZipFlat()) startZip(); else if(nearStatueFlat) openPanel('statue'); }
     if(e.code==='KeyQ' && gameMode==='sandbox') (panelKind==='spawn' ? closePanel() : openPanel('spawn'));
     if(e.code==='KeyF') pinGrab(grabs.find(g=>g.src==='mouse'));
     if(e.code==='KeyG'){ setRayFromPointer(null); mineAtRay(); }
@@ -776,7 +778,8 @@ joyEl.addEventListener('pointermove', e=>{ if(e.pointerId===joyId) joyMove(e); }
 const joyEnd = e=>{ if(e.pointerId!==joyId) return; joyId=null; joy.x=joy.y=0; knob.style.transform=''; };
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
 $('jump').addEventListener('pointerdown', e=>{ jumpReq=true; e.preventDefault(); });
-$('tUse').addEventListener('click', ()=>{ if(!dead) openPanel('statue'); });
+$('tUse').addEventListener('click', ()=>{ if(dead) return; if(nearZipFlat()) startZip(); else openPanel('statue'); });
+function nearZipFlat(){ if(curLoc!==JUNGLE || zipRide) return false; camera.getWorldPosition(head); return head.distanceTo(ZIP_A) < 3.2; }
 $('tSpawn').addEventListener('click', ()=>panelKind==='spawn' ? closePanel() : openPanel('spawn'));
 $('tPin').addEventListener('click', ()=>pinGrab(grabs.find(g=>g.src==='mouse')));
 $('tBag').addEventListener('click', ()=>openInventory());
@@ -1391,7 +1394,7 @@ function drawHud(now){
     $('hud').textContent = txt; $('hud').classList.toggle('it', monsters.some(m=>m.state==='chase'));
     return;
   }
-  $('hud').textContent = [nearStatueFlat && !panelKind ? (isTouch?'Tap Use statue':'Press E: magic statue') : '', `Lv ${eco.level} · ${eco.bolts} bolts` + (eco.pack ? ` · pack ${eco.items.length}/15` : '') + (eco.inv.length ? ` · bag ${eco.inv.length}/12` : ''), curLoc.name.startsWith('mine') ? (isTouch ? 'Mine: tap a rock' : 'Mine: click a rock or G') : L.fruit, L.time, room?`Room ${room} (${others.size+1})`:'', room&&itId?(it?"YOU'RE IT!":`${nameOf(itId)} is it`):''].filter(Boolean).join(' · ');
+  $('hud').textContent = [pkRun ? `PARKOUR ${((now-pkRun.t0)/1000).toFixed(1)} s` : '', nearZipFlat() ? (isTouch?'Tap Zip line':'Press E: zip line') : '', nearStatueFlat && !panelKind ? (isTouch?'Tap Use statue':'Press E: magic statue') : '', `Lv ${eco.level} · ${eco.bolts} bolts` + (eco.pack ? ` · pack ${eco.items.length}/15` : '') + (eco.inv.length ? ` · bag ${eco.inv.length}/12` : ''), curLoc.name.startsWith('mine') ? (isTouch ? 'Mine: tap a rock' : 'Mine: click a rock or G') : L.fruit, L.time, room?`Room ${room} (${others.size+1})`:'', room&&itId?(it?"YOU'RE IT!":`${nameOf(itId)} is it`):''].filter(Boolean).join(' · ');
   $('hud').classList.toggle('it', !!it);
 }
 
@@ -2122,7 +2125,7 @@ function makeGrass(n){
   const keep = boxes; boxes = JUNGLE.boxes;
   let k = 0;
   for(let i=0;i<n*1.3 && k<n;i++){
-    const x = Math.random()*77-38.5, z = Math.random()*77-38.5;
+    const x = Math.random()*216-108, z = Math.random()*216-108;
     if(blocked(v3.set(x,0.05,z), 0.05)) continue;
     d.position.set(x,0,z); d.rotation.set(0,Math.random()*6.28,(Math.random()-0.5)*0.3);
     const s = 0.6+Math.random()*0.9; d.scale.set(s, s*(0.6+Math.random()*0.9), s); d.updateMatrix();
@@ -2139,7 +2142,7 @@ function applyQuality(){
   renderer.setSize(innerWidth, innerHeight);
   const sz = Q==='max' ? 4096 : 1024;
   if(sun.shadow.mapSize.x !== sz){ sun.shadow.mapSize.set(sz,sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  if(Q==='max' && !grass){ grass = makeGrass(isTouch ? 9000 : 32000); JUNGLE.group.add(grass); }
+  if(Q==='max' && !grass){ grass = makeGrass(isTouch ? 15000 : 70000); JUNGLE.group.add(grass); }
   if(grass) grass.visible = Q==='max';
   flashlight.castShadow = Q==='max';
   if(Q==='max' && !composer) setupComposer();
@@ -2162,7 +2165,7 @@ function setLocation(name){
   const deep = (typeof DEEP!=='undefined') && DEEP.find(d=>d.name===name);
   skyDome.visible = sunDisc.visible = sun.visible = !inside;
   hemi.intensity = isVoid ? 0.03 : isMine ? 0.3 : inside ? 0.06 : 1.0;
-  scene.fog.color.set(inside ? (isVoid ? 0x000000 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isMine ? 4 : inside ? 3 : 30; scene.fog.far = isVoid ? 17 : isMine ? 32 : inside ? 26 : 95;
+  scene.fog.color.set(inside ? (isVoid ? 0x000000 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isMine ? 4 : inside ? 3 : 45; scene.fog.far = isVoid ? 17 : isMine ? 32 : inside ? 26 : 160;
   scene.background = inside ? new THREE.Color(0x040508) : null;
   scene.environment = inside ? null : envTex;
   flashlight.visible = inside;
@@ -2992,12 +2995,12 @@ function randomJungleSpot(){
   let p = null;
   for(let i=0;i<50 && !p;i++){
     if(Math.random() < 0.35){ const pl = platforms[Math.random()*platforms.length|0]; p = new V3(pl[0]+(Math.random()-0.5)*(pl[3]-0.6), pl[1]+pl[4]/2+0.1, pl[2]+(Math.random()-0.5)*(pl[5]-0.6)); }
-    else{ const c = new V3(Math.random()*70-35, 0.1, Math.random()*70-35); if(!blocked(v3.set(c.x,0.4,c.z),0.4)) p = c; }
+    else{ const c = new V3(Math.random()*200-100, 0.1, Math.random()*200-100); if(!blocked(v3.set(c.x,0.4,c.z),0.4)) p = c; }
   }
   boxes = keep;
   return p || new V3(5,0.1,5);
 }
-for(let i=0;i<14;i++) spawnItem('goldbar', randomJungleSpot(), 'jungle');
+for(let i=0;i<30;i++) spawnItem('goldbar', randomJungleSpot(), 'jungle');
 let barRespawns = [];
 
 // ---------- the recycler + shop machine ----------
@@ -3446,6 +3449,266 @@ function openInventory(){
 }
 function invCounts(){ const c = {}; for(const k of eco.inv) c[k] = (c[k]||0) + 1; return c; }
 
+
+// ================= the big jungle: mountain, river, parkour, treehouse village, zip line, trampolines, golden bananas =================
+buildGroup = JUNGLE.group; buildBoxes = JUNGLE.boxes;
+const J = {};   // handy places
+J.mountain = new V3(80, 0, -62); J.village = new V3(0, 0, 80); J.parkour = new V3(0, 0, -46); J.tramp = new V3(-75, 0, 0);
+J.riverX1 = 52; J.riverX2 = 60;
+
+// ---------- extra forest ----------
+function addTree(x, z, h){
+  solid(x, h/2, z, 1.1, h, 1.1, 0, new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.8,h,10), barkMat));
+  solid(x, h+0.6, z, 5, 2.2, 5, 0, new THREE.Mesh(new THREE.BoxGeometry(5,2.2,5), leafMats[(x*3+z|0)&1]));
+  solid(x, h+2.4, z, 3.2, 1.6, 3.2, 0, new THREE.Mesh(new THREE.BoxGeometry(3.2,1.6,3.2), leafMats[2]));
+}
+{
+  const keepOut = [[J.mountain,24],[J.village,24],[J.tramp,22],[new V3(0,0,-74),20],[new V3(0,0,0),42]];
+  let placed = 0;
+  for(let t=0; t<400 && placed<46; t++){
+    const x = Math.random()*204-102, z = Math.random()*204-102;
+    if(x > J.riverX1-4 && x < J.riverX2+4) continue;
+    if(keepOut.some(([c,r])=>Math.hypot(x-c.x, z-c.z) < r)) continue;
+    addTree(x, z, 8 + Math.random()*7); placed++;
+  }
+}
+
+// ---------- the mountain with a summit chest and a waterfall ----------
+const mtnM = std({map:TEX.stone, color:0x8a8478, roughness:0.95});
+for(let k=0;k<10;k++){
+  const sz = 36 - k*3.3, jx = Math.sin(k*1.7)*1.2, jz = Math.cos(k*2.3)*1.2;
+  solid(J.mountain.x+jx, k*2.4+1.2, J.mountain.z+jz, sz, 2.4, sz*0.9, mtnM, null, false, 3);
+}
+const SUMMIT = new V3(J.mountain.x, 24, J.mountain.z);
+{
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,4,8), std({color:0xdddddd, metalness:0.6})); pole.position.set(SUMMIT.x+2, SUMMIT.y+2, SUMMIT.z); JUNGLE.group.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6,1), new THREE.MeshStandardMaterial({color:0xff3b3b, side:THREE.DoubleSide})); flag.position.set(SUMMIT.x+2.8, SUMMIT.y+3.4, SUMMIT.z); JUNGLE.group.add(flag); J.flag = flag;
+  const lab = labelSprite('Summit', '#ffd84a'); lab.position.set(SUMMIT.x, SUMMIT.y+4.6, SUMMIT.z); lab.scale.multiplyScalar(1.6); JUNGLE.group.add(lab);
+}
+const chest = new THREE.Group(); chest.position.set(SUMMIT.x-1.5, SUMMIT.y, SUMMIT.z); JUNGLE.group.add(chest);
+{ const c = new THREE.Mesh(new THREE.BoxGeometry(1,0.7,0.7), std({map:TEX.plank, color:0x8a5a2b})); c.position.y = 0.35; chest.add(c);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.04,0.18,0.74), new THREE.MeshStandardMaterial({color:0xffc83a, metalness:0.8, roughness:0.3, emissive:0x6a4a00})); lid.position.y = 0.78; chest.add(lid); }
+let chestReadyAt = 0;
+// waterfall down the mountain's west face into the river
+const fallTex = canvasTexture(64, 256, (x,w,h)=>{ for(let i=0;i<80;i++){ x.fillStyle = `rgba(${200+Math.random()*55|0},${230+Math.random()*25|0},255,${0.25+Math.random()*0.5})`; x.fillRect(Math.random()*w, Math.random()*h, 2+Math.random()*4, 20+Math.random()*60); } });
+fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping; fallTex.repeat.set(2, 3);
+const fall = new THREE.Mesh(new THREE.PlaneGeometry(5, 21), new THREE.MeshBasicMaterial({map:fallTex, transparent:true, opacity:0.85, color:0xbfe6ff, depthWrite:false, side:THREE.DoubleSide}));
+fall.position.set(J.mountain.x-18.3, 10.5, J.mountain.z); fall.rotation.y = Math.PI/2; JUNGLE.group.add(fall);
+const FALL_BASE = new V3(J.mountain.x-19, 0, J.mountain.z);
+
+// ---------- the river and a log bridge ----------
+const waterTex = canvasTexture(256, 256, (x,w,h)=>{ x.fillStyle = '#2a78c8'; x.fillRect(0,0,w,h); for(let i=0;i<160;i++){ x.strokeStyle = `rgba(255,255,255,${0.08+Math.random()*0.18})`; x.lineWidth = 1+Math.random()*2; x.beginPath(); const yy = Math.random()*h, xx = Math.random()*w; x.moveTo(xx,yy); x.quadraticCurveTo(xx+12, yy-4, xx+28, yy); x.stroke(); } });
+waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping; waterTex.repeat.set(2, 50);
+const river = new THREE.Mesh(new THREE.PlaneGeometry(J.riverX2-J.riverX1, 216), new THREE.MeshStandardMaterial({map:waterTex, transparent:true, opacity:0.85, roughness:0.08, metalness:0.2}));
+river.rotation.x = -Math.PI/2; river.position.set((J.riverX1+J.riverX2)/2, 0.06, 0); JUNGLE.group.add(river);
+for(const bz of [0, -62+12, 70]) solid((J.riverX1+J.riverX2)/2, 0.22, bz, (J.riverX2-J.riverX1)+3, 0.45, 2.2, std({map:TEX.bark, color:0xa07a50}), null, false, 1.5);
+
+// ---------- parkour course (north) ----------
+const PK = [];
+{
+  const cols = [0xff5b5b, 0xffb020, 0x5bd06a, 0x4aa8ff, 0xb06bff];
+  for(let i=0;i<14;i++){
+    const x = Math.sin(i*0.9)*6, y = 1 + i*0.75, z = -50 - i*4;
+    solid(x, y, z, 2.3, 0.4, 2.3, std({color:cols[i%5], roughness:0.5}), null, false, 1);
+    PK.push(new V3(x, y+0.2, z));
+  }
+  const fin = PK[PK.length-1];
+  solid(fin.x, fin.y-0.2, fin.z-4, 5, 0.4, 5, std({color:0xffd84a, roughness:0.4, metalness:0.3}), null, false, 1);
+  J.finish = new V3(fin.x, fin.y, fin.z-4);
+  for(const [p,label] of [[J.parkour,'PARKOUR START'],[J.finish,'FINISH']]){
+    for(const sx of [-1.8,1.8]){ const post = new THREE.Mesh(new THREE.BoxGeometry(0.2,3.2,0.2), std({color:0xffffff})); post.position.set(p.x+sx, p.y+1.6, p.z); JUNGLE.group.add(post); }
+    const ban = labelSprite(label, '#ffd84a'); ban.position.set(p.x, p.y+3.5, p.z); ban.scale.multiplyScalar(1.6); JUNGLE.group.add(ban);
+  }
+}
+let pkRun = null, pkBest = LS.get('canopyParkour', null), pkRewarded = false;
+
+// ---------- treehouse village (south) with rope bridges, stairs and a trampoline ----------
+const hutM = std({map:TEX.plank, color:0xb08050}), roofM = std({color:0x6a3a22, roughness:0.9});
+const VT = [[-12,68],[12,68],[-12,92],[12,92]], PLAT_Y = 8;
+for(const [x,z] of VT){
+  solid(x, 6, J.village.z + (z-80), 1.6, 12, 1.6, 0, new THREE.Mesh(new THREE.CylinderGeometry(0.8,1.1,12,12), barkMat));
+  solid(x, 13, z, 7, 2.4, 7, 0, new THREE.Mesh(new THREE.BoxGeometry(7,2.4,7), leafMats[0]));
+  solid(x, PLAT_Y-0.2, z, 6, 0.4, 6, M.plank, null, false, 1.5);
+  const hut = solid(x+1.2, PLAT_Y+1.2, z+1.2, 2.6, 2.4, 2.6, hutM, null, false, 1.2);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.4, 4), roofM); roof.position.set(x+1.2, PLAT_Y+3.1, z+1.2); roof.rotation.y = Math.PI/4; JUNGLE.group.add(roof);
+}
+// center lookout tree (the zip line ends here)
+solid(0, 7, 80, 1.8, 14, 1.8, 0, new THREE.Mesh(new THREE.CylinderGeometry(0.9,1.2,14,12), barkMat));
+solid(0, 11.8, 80, 5, 0.4, 5, M.plank, null, false, 1.5);
+solid(0, 16, 80, 6, 2.4, 6, 0, new THREE.Mesh(new THREE.BoxGeometry(6,2.4,6), leafMats[1]));
+const LOOKOUT = new V3(0, 12, 80);
+// rope bridges between the platforms (axis aligned)
+const ropeM = std({color:0xc8a878, roughness:1});
+function bridge(x1,z1,x2,z2){
+  const alongX = z1===z2, len = alongX ? Math.abs(x2-x1)-6 : Math.abs(z2-z1)-6, cx = (x1+x2)/2, cz = (z1+z2)/2;
+  solid(cx, PLAT_Y-0.12, cz, alongX ? len : 1.4, 0.16, alongX ? 1.4 : len, M.plank, null, false, 1);
+  for(const s of [-0.7,0.7]){
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,len,6), ropeM);
+    r.rotation[alongX ? 'z' : 'x'] = Math.PI/2; r.position.set(cx + (alongX?0:s), PLAT_Y+0.9, cz + (alongX?s:0)); JUNGLE.group.add(r);
+  }
+}
+bridge(-12,68,12,68); bridge(-12,92,12,92); bridge(-12,68,-12,92); bridge(12,68,12,92);
+// stairs up to the first platform so players on screen can get up too
+for(let k=0;k<17;k++) solid(-12, (k+1)*0.47 - 0.235, 52 + k*0.75, 1.6, 0.47, 0.75, M.plank, null, false, 1);
+const villageSign = labelSprite('Treehouse village', '#ffd84a'); villageSign.position.set(-12, 4.5, 50); villageSign.scale.multiplyScalar(1.4); JUNGLE.group.add(villageSign);
+// trampoline net + campfire
+{ const net = new THREE.Mesh(new THREE.BoxGeometry(4,0.3,4), std({color:0x2b7bb8, roughness:0.6})); solid(0, 0.4, 68, 4, 0.3, 4, 0, net, true); }
+const campfire = new THREE.Group(); campfire.position.set(-4, 0, 80); JUNGLE.group.add(campfire);
+{ for(let k=0;k<5;k++){ const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,1.1,6), barkMat); l.rotation.z = Math.PI/2; l.rotation.y = k*1.25; l.position.y = 0.1; campfire.add(l); }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,8), new THREE.MeshBasicMaterial({color:0xff8a1f, transparent:true, opacity:0.9})); flame.position.y = 0.5; campfire.add(flame); J.flame = flame;
+  const fl = new THREE.PointLight(0xff9a3a, 6, 12, 2); fl.position.y = 1; campfire.add(fl); J.fireLight = fl; }
+
+// ---------- zip line: mountain summit -> village lookout ----------
+const ZIP_A = new V3(SUMMIT.x-3, SUMMIT.y+3.2, SUMMIT.z+2), ZIP_B = new V3(LOOKOUT.x, LOOKOUT.y+3.0, LOOKOUT.z);
+{
+  const d = ZIP_B.clone().sub(ZIP_A), len = d.length();
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,len,6), std({color:0x333333, metalness:0.8}));
+  cable.position.copy(ZIP_A).add(ZIP_B).multiplyScalar(0.5); cable.quaternion.setFromUnitVectors(UP, d.clone().normalize()); JUNGLE.group.add(cable);
+  for(const p of [ZIP_A, ZIP_B]){ const post = new THREE.Mesh(new THREE.BoxGeometry(0.3,3.4,0.3), std({map:TEX.plank, color:0x6a4a30})); post.position.set(p.x, p.y-1.7, p.z); JUNGLE.group.add(post); }
+  const lab = labelSprite('Zip line', '#ffd84a'); lab.position.set(ZIP_A.x, ZIP_A.y+0.9, ZIP_A.z); JUNGLE.group.add(lab);
+}
+const zipHandle = new THREE.Mesh(new THREE.TorusGeometry(0.16,0.04,8,16), std({color:0xff8a1f, roughness:0.4})); JUNGLE.group.add(zipHandle);
+let zipRide = null;
+function startZip(){
+  if(zipRide) return;
+  zipRide = {s:0, speed:2, dir:ZIP_B.clone().sub(ZIP_A).normalize(), len:ZIP_A.distanceTo(ZIP_B)};
+  hands.forEach(h=>h.touching=false); history.length = 0; vel.set(0,0,0);
+  sfx(500,0.3,0.15,'triangle',1.6); toast('Wheee!');
+}
+function zipTick(dt){
+  zipHandle.position.copy(zipRide ? ZIP_A.clone().addScaledVector(zipRide.dir, zipRide.s) : ZIP_A).add(new V3(0,-0.25,0));
+  if(!zipRide) return;
+  zipRide.speed = Math.min(16, zipRide.speed + dt*6);
+  zipRide.s += zipRide.speed*dt;
+  const P = ZIP_A.clone().addScaledVector(zipRide.dir, Math.min(zipRide.s, zipRide.len));
+  camera.getWorldPosition(head);
+  rig.position.x += P.x - head.x; rig.position.z += P.z - head.z; rig.position.y += (P.y - 0.55) - head.y;
+  rig.updateMatrixWorld(true);
+  if(Math.random() < 0.3) noiseBurst(0.12, 0.05, 2500, 2);
+  if(zipRide.s >= zipRide.len){ vel.copy(zipRide.dir).multiplyScalar(zipRide.speed*0.4); vel.y = 0; zipRide = null; toast('Treehouse lookout!'); }
+}
+
+// ---------- trampoline mushroom field (west) + bounce tower ----------
+function mushroom(x, z, s, y0=0){
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.35*s,0.45*s,1.2*s,10), stemMat); stem.position.set(x, y0+0.6*s, z); stem.castShadow = true; JUNGLE.group.add(stem);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.3*s,20,10,0,Math.PI*2,0,Math.PI/2), capMat.clone()); cap.scale.y = 0.6;
+  cap.material.color.setHSL(Math.random(), 0.75, 0.55);
+  solid(x, y0+1.45*s, z, 2.2*s, 0.5*s, 2.2*s, 0, cap, true); cap.position.set(x, y0+1.2*s, z);
+  mushrooms.push(cap);
+}
+for(let i=0;i<4;i++) for(let j=0;j<4;j++) mushroom(J.tramp.x-12+i*8+(Math.random()-0.5)*2, J.tramp.z-12+j*8+(Math.random()-0.5)*2, 0.9+Math.random()*0.7);
+const TOWER = new V3(J.tramp.x-20, 0, J.tramp.z);
+solid(TOWER.x, 9, TOWER.z, 3, 18, 3, std({map:TEX.stone, color:0x9a8f80}), null, false, 2);
+for(let k=0;k<5;k++) mushroom(TOWER.x+(k%2?3.2:-3.2), TOWER.z+(k%2?0:0), 1.1, k*3.4);
+{ const lab = labelSprite('Bounce tower', '#ffd84a'); lab.position.set(TOWER.x, 19.5, TOWER.z); lab.scale.multiplyScalar(1.4); JUNGLE.group.add(lab); }
+
+// ---------- golden bananas (20 bolts each, come back after 5 minutes) ----------
+const bananaM = new THREE.MeshStandardMaterial({color:0xffe14a, emissive:0x8a6a00, emissiveIntensity:0.8, roughness:0.3});
+const BANANA_SPOTS = [
+  [SUMMIT.x+1, SUMMIT.y+0.8, SUMMIT.z+1], [J.finish.x, J.finish.y+0.8, J.finish.z], [TOWER.x, 18.8, TOWER.z], [LOOKOUT.x+1.5, LOOKOUT.y+0.8, LOOKOUT.z],
+  [-12, PLAT_Y+0.8, 92], [12, PLAT_Y+0.8, 68], [FALL_BASE.x-2, 1, FALL_BASE.z+3], [(J.riverX1+J.riverX2)/2, 1.2, 70], [GT.x, GT.h+5.5, GT.z+3.5],
+  [-95, 1, -95], [95, 1, 95], [-95, 1, 90], [100, 1, 10], [-30, 1, -95], [30, 1, 105],
+];
+const bananas = BANANA_SPOTS.map(([x,y,z])=>{
+  const m = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 16, Math.PI*0.9), bananaM);
+  m.position.set(x,y,z); m.userData = {base:y, readyAt:0}; JUNGLE.group.add(m); return m;
+});
+let bananaCount = 0;
+
+// ---------- signposts and a map board near the start ----------
+function signpost(x, z, text){
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.15,2.2,0.15), std({map:TEX.plank, color:0x6a4a30})); p.position.set(x,1.1,z); JUNGLE.group.add(p);
+  const l = labelSprite(text, '#fff4e6'); l.position.set(x,2.5,z); l.scale.multiplyScalar(1.2); JUNGLE.group.add(l);
+}
+signpost(36, -24, 'Mountain + zip line →'); signpost(0, -38, '↑ Parkour'); signpost(8, 38, '↓ Treehouse village'); signpost(-36, 6, '← Trampolines');
+{
+  const mapTex = canvasTexture(400, 400, (x,w,h)=>{
+    const S = v=>(v+110)/220*w;
+    x.fillStyle = '#4f8f3a'; x.fillRect(0,0,w,h);
+    x.fillStyle = '#2a78c8'; x.fillRect(S(J.riverX1),0,S(J.riverX2)-S(J.riverX1),h);
+    x.fillStyle = '#8a8478'; x.beginPath(); x.arc(S(J.mountain.x),S(J.mountain.z),40,0,6.3); x.fill();
+    x.fillStyle = '#ffd84a'; for(const p of PK) x.fillRect(S(p.x)-3,S(p.z)-3,6,6);
+    x.fillStyle = '#b08050'; for(const [vx,vz] of VT) x.fillRect(S(vx)-8,S(vz)-8,16,16);
+    x.fillStyle = '#e23b3b'; for(let i=0;i<9;i++) x.fillRect(S(J.tramp.x-12+(i%3)*12)-5,S(J.tramp.z-12+(i/3|0)*12)-5,10,10);
+    x.strokeStyle = '#333'; x.lineWidth = 2; x.beginPath(); x.moveTo(S(ZIP_A.x),S(ZIP_A.z)); x.lineTo(S(ZIP_B.x),S(ZIP_B.z)); x.stroke();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(S(0),S(0),7,0,6.3); x.fill();
+    x.fillStyle = '#111'; x.font = 'bold 18px sans-serif'; x.textAlign = 'center';
+    x.fillText('Mountain', S(J.mountain.x), S(J.mountain.z)+5); x.fillText('Parkour', S(0)+50, S(-75)); x.fillText('Village', S(0)+48, S(J.village.z)+5); x.fillText('Trampolines', S(J.tramp.x), S(J.tramp.z)-30); x.fillText('You start here', S(0), S(0)+24); x.fillText('River', S(56), 20);
+  });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.MeshBasicMaterial({map:mapTex}));
+  board.position.set(-3.2, 1.9, -5); JUNGLE.group.add(board);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.15,1.0,0.15), std({map:TEX.plank, color:0x6a4a30})); post.position.set(-3.2,0.5,-5.05); JUNGLE.group.add(post);
+  const lab = labelSprite('Map', '#ffd84a'); lab.position.set(-3.2, 3.1, -5); JUNGLE.group.add(lab);
+}
+buildGroup = scene; buildBoxes = JUNGLE.boxes;
+
+// ---------- sound for water ----------
+let waterSnd = null;
+function waterSound(vol){
+  if(!actx) return;
+  if(!waterSnd){
+    const src = actx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+    const g = actx.createGain(); g.gain.value = 0; src.connect(f).connect(g).connect(actx.destination); src.start();
+    waterSnd = {g};
+  }
+  waterSnd.g.gain.setTargetAtTime(vol, actx.currentTime, 0.3);
+}
+
+// ---------- per frame ----------
+let wasInWater = false;
+function jungleTick(dt, now){
+  // sun shadows follow you around the bigger map
+  if(curLoc===JUNGLE){
+    camera.getWorldPosition(head);
+    sun.position.set(head.x-25, 22, head.z-20); sun.target.position.set(head.x, 0, head.z); sun.target.updateMatrixWorld();
+  }
+  fallTex.offset.y = (fallTex.offset.y - dt*1.6) % 1; waterTex.offset.y = (waterTex.offset.y - dt*0.25) % 1;
+  J.flag.rotation.y = Math.sin(now*0.003)*0.4;
+  J.flame.scale.set(1+Math.sin(now*0.02)*0.1, 1+Math.sin(now*0.017)*0.25, 1); J.fireLight.intensity = 5 + Math.sin(now*0.03)*1.5;
+  for(const b of bananas){
+    b.visible = now > b.userData.readyAt;
+    b.rotation.y += dt*2; b.position.y = b.userData.base + Math.sin(now*0.003 + b.position.x)*0.1;
+  }
+  zipTick(dt);
+  if(curLoc!==JUNGLE || mode==='menu' || dead){ waterSound(0); return; }
+  camera.getWorldPosition(head);
+  const feetY = rig.position.y;
+  // bananas
+  for(const b of bananas){
+    if(!b.visible) continue;
+    let got = head.distanceTo(b.position) < 1.3 || (feetY < b.position.y && Math.hypot(head.x-b.position.x, head.z-b.position.z) < 0.9 && b.position.y - feetY < 2);
+    if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(b.position) < 0.45) got = true;
+    if(got){ b.userData.readyAt = now + 300000; bananaCount++; addBolts(20, 'golden banana'); sparkBurst(b.position.clone(), 0xffe14a); }
+  }
+  // summit chest
+  if(now > chestReadyAt){
+    let at = head.distanceTo(v3.copy(chest.position).add(new V3(0,0.6,0))) < 1.8;
+    if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(v3.copy(chest.position).add(new V3(0,0.5,0))) < 0.8) at = true;
+    if(at){ chestReadyAt = now + 300000; addBolts(50, 'summit chest'); sparkBurst(chest.position.clone().add(new V3(0,1,0)), 0xffd84a); toast('You reached the summit! +50 bolts. Ride the zip line down!'); }
+  }
+  // zip line: grab the handle in VR, or stand by it and press E / tap Use
+  if(!zipRide && mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(zipHandle.position) < 0.5){ startZip(); buzz(h,1,150); break; }
+  // parkour timer
+  const nearStart = Math.hypot(head.x-J.parkour.x, head.z-J.parkour.z) < 2.2 && feetY < 1.5;
+  if(nearStart && !pkRun){ pkRun = {t0:now}; toast('GO! Reach the finish at the top.'); beep(660,0.15,0.2); }
+  if(pkRun){
+    if(head.distanceTo(v3.set(J.finish.x, J.finish.y+1.4, J.finish.z)) < 3){
+      const t = (now - pkRun.t0)/1000; pkRun = null;
+      const isBest = !pkBest || t < pkBest; if(isBest){ pkBest = t; LS.set('canopyParkour', t); }
+      [523,659,784,1047].forEach((n,i)=>setTimeout(()=>beep(n,0.2,0.2),i*120));
+      toast(`Finished in ${t.toFixed(1)} s${isBest?' · new best!':''}`);
+      if(!pkRewarded){ pkRewarded = true; addBolts(30, 'parkour'); }
+    }else if(now - pkRun.t0 > 180000) pkRun = null;
+  }
+  // water: slows you down and splashes
+  const inWater = head.x > J.riverX1 && head.x < J.riverX2 && feetY < 0.5 && Math.abs(head.z) < 108 && !JUNGLE.boxes.some(b=>b.max.y>0.3 && b.max.y<0.7 && head.x>b.min.x && head.x<b.max.x && head.z>b.min.z && head.z<b.max.z);
+  if(inWater){ vel.x *= 1 - Math.min(1, dt*3); vel.z *= 1 - Math.min(1, dt*3); if(!wasInWater){ noiseBurst(0.5, 0.3, 800, 0.7); sparkBurst(new V3(head.x, 0.2, head.z), 0xbfe6ff); } }
+  wasInWater = inWater;
+  const dFall = flatDist(head, FALL_BASE), dRiver = Math.max(0, Math.min(Math.abs(head.x-J.riverX1), Math.abs(head.x-J.riverX2)));
+  waterSound(Math.min(0.25, Math.max(0, 0.25 - dFall*0.008) + Math.max(0, 0.08 - dRiver*0.006)));
+}
+
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
   if(curLoc===JUNGLE) drawLeaderboard();
@@ -3461,6 +3724,7 @@ function eco2Tick(now){
 // ---------- per-frame game logic ----------
 function gameTick(dt, now){
   dragTick(now);
+  jungleTick(dt, now);
   ecoTick(dt, now);
   eco2Tick(now);
   handGrabTick();
@@ -3703,7 +3967,8 @@ function flatInteract(){
   if(mg){ setRayFromPointer(grabPointer===null?null:lastPX, lastPY); mg.target.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, mg.dist); }
   nearStatueFlat = !!statueNear(v3.set(head.x, 1.2, head.z), 1.6);
   if(isTouch){
-    $('tUse').hidden = !nearStatueFlat || !!panelKind;
+    $('tUse').hidden = !(nearStatueFlat || nearZipFlat()) || !!panelKind;
+    $('tUse').textContent = nearZipFlat() ? 'Zip line' : 'Use statue';
     $('tSpawn').hidden = gameMode!=='sandbox';
     $('tPin').hidden = !(mg && mg.limb);
     $('tStow').hidden = !((mg && mg.prop) || equipped);
@@ -3799,7 +4064,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 33;
+const GAME_VERSION = 34;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
