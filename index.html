@@ -69,7 +69,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 27</small>
+    <small style="opacity:.6">Version 28</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -94,6 +94,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 #toast{position:fixed;top:54px;left:50%;transform:translateX(-50%);max-width:min(560px,92vw);padding:8px 16px;border-radius:16px;background:#1d0f24dd;text-align:center;font-weight:700;pointer-events:none}
 #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);font-size:14px;opacity:.85;pointer-events:none;white-space:nowrap}
 </style>
+<button id="updbtn" hidden style="position:fixed;bottom:12px;right:12px;z-index:60;background:#ffd84a;color:#2a1830">New version, tap to update</button>
 <div id="hud" hidden></div>
 <button id="menubtn" hidden>Menu</button>
 <div id="help" hidden>WASD move · mouse look · Space jump · Shift run · E use statue · Q spawn menu · drag to grab · F pin</div>
@@ -3531,6 +3532,19 @@ async function setupVR(){
 }
 applyQuality();
 loadModels();
+// ---------- update check (only on your own website, e.g. GitHub Pages) ----------
+const GAME_VERSION = 28;
+async function checkUpdate(){
+  if(window.claude || location.protocol==='file:') return;
+  try{
+    const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) return;
+    const j = await r.json();
+    if(+j.v > GAME_VERSION){ $('updbtn').hidden = false; if(mode==='vr') toast('A new version is out. Exit VR and tap Update.'); }
+  }catch{}
+}
+$('updbtn').addEventListener('click', ()=>{ location.href = location.pathname + '?v=' + Date.now(); });
+setTimeout(checkUpdate, 5000); setInterval(checkUpdate, 60000);
 setupVR();
 if(window.claude && typeof window.claude.use==='function'){
   netMsg('Connecting to Claude rooms…');
