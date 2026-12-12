@@ -69,7 +69,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 28</small>
+    <small style="opacity:.6">Version 29</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -456,7 +456,7 @@ function elbowFor(h){
   if(poleTmp.lengthSq() < 0.01) poleTmp.copy(right).multiplyScalar(side).addScaledVector(segTmp, -right.dot(segTmp)*side);
   poleTmp.normalize();
   const want = midTmp.addScaledVector(poleTmp, Math.min(a*0.8, Math.sqrt(a*a - D*D/4)));
-  if(!h.elbowInit){ h.elbowPos.copy(want); h.elbowInit = true; } else h.elbowPos.lerp(want, 0.45);
+  if(!h.elbowInit){ h.elbowPos.copy(want); h.elbowInit = true; } else h.elbowPos.lerp(want, 0.8);
   return h.elbowPos;
 }
 function aimArm(arm, from, to){
@@ -938,8 +938,10 @@ function clearOthers(){ for(const id of [...others.keys()]) removeAvatar(id); }
 const sh = new THREE.Vector3(), rt = new THREE.Vector3();
 function updateAvatars(dt){
   const k = 1-Math.exp(-12*dt);
+  const camP = camera.getWorldPosition(new THREE.Vector3());
   for(const [id,av] of others){
     const p = av.tgt;
+    av.root.visible = p.fc !== me.code && camP.distanceTo(av.head) > 0.75;
     av.head.lerp(tmp.set(p.h[0],p.h[1],p.h[2]), k);
     let dy = p.h[3]-av.yaw; dy = Math.atan2(Math.sin(dy),Math.cos(dy)); av.yaw += dy*k;
     av.l.lerp(tmp.set(...p.l), k); av.r.lerp(tmp.set(...p.r), k);
@@ -1575,7 +1577,6 @@ function loadModels(){
       const bb = new THREE.Box3().setFromObject(sc);
       playerModel = {scene:sc, eyeY: bb.max.y*0.87};
       if(isQuest) shrinkTextures(sc, 1024);
-      frontOnly(sc);
       clearOthers();
     }, e=>console.warn('player model failed', e));
   }catch(e){ console.warn(e); }
@@ -1585,7 +1586,6 @@ function loadModels(){
       const clips = {}; for(const c of g.animations) clips[c.name] = c;
       grinner = {scene:g.scene, clips};
       if(isQuest) shrinkTextures(g.scene, 1024);
-      frontOnly(g.scene);
       dressStatues();
     }, e=>console.warn('monster model failed', e));
   }catch(e){ console.warn(e); }
@@ -1598,7 +1598,6 @@ function loadModels(){
       sc.scale.multiplyScalar(2.0/(h||1)); sc.updateMatrixWorld(true);
       weaverModel = {scene:sc, clips};
       if(isQuest) shrinkTextures(sc, 1024);
-      frontOnly(sc);
     }, e=>console.warn('weaver model failed', e));
   }catch(e){ console.warn(e); }
 }
@@ -2934,6 +2933,7 @@ JUNGLE.group.add(machine);
   const hop = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.3,0.4,16,1,true), new THREE.MeshStandardMaterial({color:0xffb000, metalness:0.6, roughness:0.4, side:THREE.DoubleSide})); hop.position.y = 2.2; machine.add(hop);
   const tray = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.08,0.7), dark); tray.position.set(1.4,0.9,0.1); machine.add(tray);
   const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.9,0.1), dark); leg.position.set(1.4,0.45,0.1); machine.add(leg);
+  JUNGLE.group.updateMatrixWorld(true); machine.updateMatrixWorld(true);
   JUNGLE.boxes.push(new THREE.Box3().setFromObject(body));
   const lab = labelSprite('Recycler + Shop', '#ffd84a'); lab.position.y = 2.75; machine.add(lab);
 }
@@ -3250,7 +3250,7 @@ function gameTick(dt, now){
 // ---------- VR: touch the statue, press menu buttons, grab dolls ----------
 // ---------- popping other players' arms (plush style; never friends) ----------
 const POP_TIME = 8000;
-function isFriendAv(av){ const fc = av?.tgt?.fc; return !!fc && friends.some(f=>f.code===fc); }
+function isFriendAv(av){ const fc = av?.tgt?.fc; return !!fc && (fc===me.code || friends.some(f=>f.code===fc)); }
 function looseArm(pos, color){
   const mat = std({color, roughness:1}), mesh = new THREE.Group();
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.065,0.7,10), mat); arm.position.y = 0.35; mesh.add(arm);
@@ -3281,6 +3281,7 @@ function startHandGrab(p, src){
     [av.l, av.r].forEach((hp,s)=>{ if(av.popped && av.popped[s] > performance.now()) return; const d = hp.distanceTo(p); if(d < bd){ bd = d; best = {id, s, av}; } });
   }
   if(!best) return false;
+  if(best.av.tgt?.fc===me.code) return false;
   if(isFriendAv(best.av)){ toast("You can't pop a friend's arm!"); return true; }
   handGrab = {v:best.id, s:best.s, src, dist:0, hold:p.clone()};
   beep(220,0.08,0.12,'triangle',1.5);
@@ -3533,7 +3534,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 28;
+const GAME_VERSION = 29;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
