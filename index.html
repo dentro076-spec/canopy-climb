@@ -52,6 +52,7 @@ small{display:block;opacity:.85;min-height:1.5em}
       <button id="flat" class="big alt">Play on screen</button>
     </div>
     <small id="msg">Quest: Enter VR. Phone, iPad or computer: Play on screen.</small>
+    <div class="row" style="margin-top:6px"><label for="walkspd">Walk speed (on screen)</label><input id="walkspd" type="range" min="2" max="16" step="0.5" style="flex:1;min-height:30px;padding:0"><b id="wsv"></b></div>
     <div class="row"><button id="gfx" class="sm">Graphics: Max</button><button id="tstyle" class="sm">Touch: Hands</button><button id="role" class="sm">Play as: Gilla</button><button id="turn" class="sm">VR turn: Snap</button></div>
     <p style="font-size:14px;opacity:.85;margin-top:6px">Touch the glowing statue in the jungle to travel: the haunted school, survival, or the sandbox.</p>
 
@@ -69,7 +70,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 32</small>
+    <small style="opacity:.6">Version 33</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -97,9 +98,9 @@ small{display:block;opacity:.85;min-height:1.5em}
 <button id="updbtn" hidden style="position:fixed;bottom:12px;right:12px;z-index:60;background:#ffd84a;color:#2a1830">New version, tap to update</button>
 <div id="hud" hidden></div>
 <button id="menubtn" hidden>Menu</button>
-<div id="help" hidden>WASD move · mouse look · Space jump · E statue · I inventory · T put away · G mine · Q spawn · F pin</div>
+<div id="help" hidden>WASD move · mouse look · Space jump · click item: hold it · click to use · T put away · X drop · I inventory · E statue</div>
 <div id="touch" hidden><div id="padL" class="pad">Left hand</div><div id="padR" class="pad">Right hand</div><div id="joy"><div id="knob"></div></div><button id="jump">Jump</button></div>
-<div id="tbtns" hidden><button id="tBag">Bag</button><button id="tStow" hidden>Put away</button><button id="tUse" hidden>Use statue</button><button id="tSpawn" hidden>Spawn</button><button id="tPin" hidden>Pin</button></div>
+<div id="tbtns" hidden><button id="tBag">Bag</button><button id="tStow" hidden>Put away</button><button id="tDrop" hidden>Drop</button><button id="tUse" hidden>Use statue</button><button id="tSpawn" hidden>Spawn</button><button id="tPin" hidden>Pin</button></div>
 <div id="scare" hidden></div><div id="black" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:#000;z-index:5"></div><div id="curse" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 10%,#000 70%),radial-gradient(circle,transparent 30%,#5a0000 90%)"></div><div id="cross" hidden></div><div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -630,6 +631,7 @@ function vrStep(dt, now){
 
 // ================= on-screen play (phone, iPad, computer) =================
 let yaw=0, pitch=0, jumpReq=false, flatGrounded=false;
+let walkSpeed = LS.get('canopyWalk', 6.5);
 const keys = {}, joy = {x:0,y:0};
 function flatStep(dt, now){
   simT += dt;
@@ -669,7 +671,7 @@ function flatStep(dt, now){
   let mx = (keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
   let mz = (keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;
   const l = Math.hypot(mx,mz); if(l>1){ mx/=l; mz/=l; }
-  const sp = keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>0.95 ? 9 : 6.5;
+  const sp = (keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>0.95 ? 1.4 : 1) * walkSpeed;
   const s = Math.sin(yaw), c = Math.cos(yaw);
   const wx = (mx*c + mz*s)*sp, wz = (-mx*s + mz*c)*sp;
   const keysMove = mx!==0 || mz!==0;
@@ -709,7 +711,8 @@ addEventListener('keydown', e=>{
     if(e.code==='KeyF') pinGrab(grabs.find(g=>g.src==='mouse'));
     if(e.code==='KeyG'){ setRayFromPointer(null); mineAtRay(); }
     if(e.code==='KeyI') openInventory();
-    if(e.code==='KeyT'){ const g = grabs.find(g=>g.src==='mouse' && g.prop); if(g) stowProp(g.prop); }
+    if(e.code==='KeyT'){ if(equipped) stowProp(equipped); else { const g = grabs.find(g=>g.src==='mouse' && g.prop); if(g) stowProp(g.prop); } }
+    if(e.code==='KeyX') dropEquipped();
   }
 });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
@@ -733,7 +736,9 @@ cvs.addEventListener('pointerdown', e=>{
     for(const [id,av] of others){ const t = v3.copy(av.head).sub(o).dot(dir); if(t < 0.5 || t > 10) continue; if(v4.copy(o).addScaledVector(dir,t).distanceTo(av.head) < 0.7 && t < bt){ bt = t; best = id; } }
     if(best){ dragOut = {v:best, p:new THREE.Vector3(), src:'mouse', dist:Math.max(1.2, bt*0.8), t0:performance.now()}; grabPointer = e.pointerId; try{ cvs.setPointerCapture(e.pointerId); }catch{} sfx(90,0.3,0.3,'sawtooth',0.5); return; }
   }
-  if(!dead && tryGrabRay()){ grabPointer = e.pointerId; try{ cvs.setPointerCapture(e.pointerId); }catch{} if(e.pointerType==='mouse' && document.pointerLockElement!==cvs) grabPointer = e.pointerId; return; }
+  if(!dead && equipped && useEquipped()) return;
+  { const r = !dead && tryGrabRay(); if(r==='equip') return; if(r){ grabPointer = e.pointerId; try{ cvs.setPointerCapture(e.pointerId); }catch{} if(e.pointerType==='mouse' && document.pointerLockElement!==cvs) grabPointer = e.pointerId; return; } }
+  if(false){ grabPointer = e.pointerId; try{ cvs.setPointerCapture(e.pointerId); }catch{} if(e.pointerType==='mouse' && document.pointerLockElement!==cvs) grabPointer = e.pointerId; return; }
   if(!dead && wev && wev.phase==='dark' && hitGlitch()){ wev.clicked = true; return; }
   if(!dead && hitStatue()){ openPanel('statue'); return; }
   if(e.pointerType==='mouse' && cvs.requestPointerLock && !document.pointerLockElement){
@@ -775,7 +780,8 @@ $('tUse').addEventListener('click', ()=>{ if(!dead) openPanel('statue'); });
 $('tSpawn').addEventListener('click', ()=>panelKind==='spawn' ? closePanel() : openPanel('spawn'));
 $('tPin').addEventListener('click', ()=>pinGrab(grabs.find(g=>g.src==='mouse')));
 $('tBag').addEventListener('click', ()=>openInventory());
-$('tStow').addEventListener('click', ()=>{ const g = grabs.find(g=>g.src==='mouse' && g.prop); if(g) stowProp(g.prop); });
+$('tStow').addEventListener('click', ()=>{ if(equipped){ stowProp(equipped); return; } const g = grabs.find(g=>g.src==='mouse' && g.prop); if(g) stowProp(g.prop); });
+$('tDrop').addEventListener('click', ()=>dropEquipped());
 function applyTouchStyle(){
   const hands = touchStyle==='hands';
   $('padL').hidden = $('padR').hidden = !hands; $('joy').hidden = $('jump').hidden = hands;
@@ -836,6 +842,8 @@ $('flat').addEventListener('click', startFlat);
 function renderRole(){ $('role').textContent = 'Play as: ' + (me.monster ? 'Monster' : 'Gilla'); furMat.color.set(me.monster ? 0xd8d2c8 : me.color); }
 $('role').addEventListener('click', ()=>{ me.monster = !me.monster; LS.set('canopyMe', {...LS.get('canopyMe',me), monster:me.monster}); renderRole(); lobbyPresence(); toast(me.monster ? 'You are a monster! In a room, grab other players to drag them (grip in VR, click on screen).' : 'You are a Gilla again.'); });
 renderRole();
+$('walkspd').value = walkSpeed; $('wsv').textContent = walkSpeed.toFixed(1);
+$('walkspd').addEventListener('input', ()=>{ walkSpeed = +$('walkspd').value; $('wsv').textContent = walkSpeed.toFixed(1); LS.set('canopyWalk', walkSpeed); });
 function renderTurn(){ $('turn').textContent = 'VR turn: ' + (turnMode==='smooth' ? 'Smooth' : 'Snap'); }
 $('turn').addEventListener('click', ()=>{ turnMode = turnMode==='smooth' ? 'snap' : 'smooth'; LS.set('canopyTurn', turnMode); renderTurn(); });
 renderTurn();
@@ -1798,7 +1806,7 @@ function grabPoints(){
     for(const l of d.limbs) if(!l.ripped) out.push({d, l, p:l.e.getWorldPosition(new V3())});
     if(d.body) out.push({d, l:null, p:d.body.getWorldPosition(new V3())});
   }
-  for(const pr of props) if((pr.loc||curLoc.name)===curLoc.name) out.push({prop:pr, p:pr.mesh.position.clone()});
+  for(const pr of props) if((pr.loc||curLoc.name)===curLoc.name && !pr.equipped) out.push({prop:pr, p:pr.mesh.position.clone()});
   return out;
 }
 function startGrab(src, cand, dist, target){
@@ -1811,6 +1819,65 @@ function startGrab(src, cand, dist, target){
   beep(220,0.08,0.12,'triangle',1.5);
   return g;
 }
+// on screen: tap an item to hold it in your hand (bottom right of the view); it walks with you
+let equipped = null;
+function equip(pr){
+  if(equipped && equipped!==pr){ if(!stowProp(equipped)) dropEquipped(); }
+  if(pr.held) releaseGrab(pr.held);
+  equipped = pr; pr.equipped = true; pr.swing = 0;
+  beep(520,0.06,0.12); toast(`Holding: ${kindLabel(pr.kind)} · ` + (isTouch ? 'tap to use · Put away / Drop buttons' : 'click to use · T put away · X drop'));
+}
+function dropEquipped(){
+  const pr = equipped; if(!pr) return;
+  equipped = null; pr.equipped = false;
+  camera.getWorldPosition(head); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  pr.mesh.position.copy(head).addScaledVector(fwd, 0.9); pr.mesh.position.y -= 0.4; pr.vel.set(fwd.x*1.5, 1, fwd.z*1.5);
+}
+function useEquipped(){
+  const pr = equipped; if(!pr) return false;
+  const o = raycaster.ray.origin, dir = raycaster.ray.direction;
+  pr.swing = 1;
+  if(pr.kind==='pickaxe'){
+    const hit = oreAtRay(4.5);
+    if(hit){ hitOre(hit.o, hit.at); return true; }
+    return false;
+  }
+  if(pr.kind==='glue' || pr.kind==='arm'){
+    let best = null, bt = 1e9;
+    for(const st of stumps()){ const t = v3.copy(st.p).sub(o).dot(dir); if(t < 0.3 || t > 5) continue; if(v4.copy(o).addScaledVector(dir,t).distanceTo(st.p) < 0.5 && t < bt){ bt = t; best = st; } }
+    if(!best) return false;
+    if(pr.kind==='glue' && !glued.has(best.key)){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.08,12,10), blobM); m.position.copy(best.p); scene.add(m); glued.set(best.key, m);
+      sfx(300,0.3,0.15,'sine',0.6); noiseBurst(0.3,0.08,2500,1); toast('Glue on! Now hold an arm and tap the same spot.');
+      return true;
+    }
+    if(pr.kind==='arm' && glued.has(best.key)){
+      equipped = null; removeProp(pr); scene.remove(glued.get(best.key)); glued.delete(best.key); reattach(best);
+      return true;
+    }
+    if(pr.kind==='arm') toast('Put glue on the stump first.');
+    return false;
+  }
+  if(pr.kind in ECO_VAL && curLoc===JUNGLE && raycaster.intersectObject(machine, true).some(h=>h.distance < 5)){
+    addBolts(ECO_VAL[pr.kind], ECO_NAME[pr.kind]); if(pr.kind==='goldbar') barRespawns.push(performance.now()+45000);
+    equipped = null; removeProp(pr); return true;
+  }
+  return false;
+}
+const camQ = new THREE.Quaternion();
+function poseEquipped(dt){
+  const pr = equipped; if(!pr) return;
+  if(mode!=='flat'){ pr.equipped = false; equipped = null; return; }
+  pr.loc = curLoc.name;
+  const off = pr.kind==='pickaxe' ? new V3(0.32,-0.42,-0.62) : new V3(0.3,-0.3,-0.6);
+  camera.updateMatrixWorld(true);
+  pr.mesh.position.copy(off).applyMatrix4(camera.matrixWorld);
+  camera.getWorldQuaternion(camQ); pr.mesh.quaternion.copy(camQ);
+  pr.swing = Math.max(0, (pr.swing||0) - dt*4);
+  if(pr.kind==='pickaxe'){ pr.mesh.rotateZ(0.35); pr.mesh.rotateX(-0.25 - Math.sin(pr.swing*Math.PI)*1.3); }
+  else pr.mesh.rotateY(performance.now()*0.001);
+  pr.vel.set(0,0,0);
+}
 function tryGrabRay(){
   let best = null, bt = 1e9;
   const o = raycaster.ray.origin, dir = raycaster.ray.direction;
@@ -1821,6 +1888,7 @@ function tryGrabRay(){
     if(off < 0.32 + t*0.02 && t < bt){ bt = t; best = c; }
   }
   if(!best) return null;
+  if(best.prop && mode==='flat'){ equip(best.prop); return 'equip'; }
   return startGrab('mouse', best, bt, best.p);
 }
 function tryGrabHand(h, i){
@@ -1883,6 +1951,7 @@ function fixArms(){
 function updateProps(dt){
   for(const pr of props){
     if(!pr.loc) pr.loc = curLoc.name;
+    if(pr.equipped){ pr.mesh.visible = true; continue; }
     pr.mesh.visible = pr.loc===curLoc.name;
     if(!pr.mesh.visible) continue;
     if(pr.held){
@@ -2914,7 +2983,7 @@ function spawnItem(kind, pos, loc){
   const pr = {kind, mesh, vel:new V3(), held:null, spin:0, loc:loc||curLoc.name};
   props.push(pr); return pr;
 }
-function removeProp(pr){ if(pr.held) releaseGrab(pr.held); scene.remove(pr.mesh); const i = props.indexOf(pr); if(i>=0) props.splice(i,1); }
+function removeProp(pr){ if(pr===equipped){ equipped = null; pr.equipped = false; } if(pr.held) releaseGrab(pr.held); scene.remove(pr.mesh); const i = props.indexOf(pr); if(i>=0) props.splice(i,1); }
 const isLoot = k => k in ECO_VAL;
 
 // ---------- gold bars around the jungle ----------
@@ -3180,6 +3249,7 @@ function ecoTick(dt, now){
   // props: hopper recycling, backpack pickup, equipping
   for(const pr of [...props]){
     if((pr.loc||curLoc.name)!==curLoc.name) continue;
+    if(pr.equipped) continue;
     if(curLoc===JUNGLE && isLoot(pr.kind) && hopperHas(pr.mesh.position, !!pr.held)){
       addBolts(ECO_VAL[pr.kind], ECO_NAME[pr.kind]); sparkBurst(pr.mesh.position.clone(), 0xffd84a);
       if(pr.kind==='goldbar') barRespawns.push(now + 45000);
@@ -3366,7 +3436,7 @@ function takeOut(kind){
   camera.getWorldPosition(head); camera.getWorldDirection(fwd);
   const p = head.clone().addScaledVector(fwd, mode==='vr' ? 0.5 : 1.2); p.y -= 0.15;
   const pr = spawnItem(kind, p, curLoc.name);
-  if(mode==='flat'){ startGrab('mouse', {prop:pr, p}, 1.2, p); }
+  if(mode==='flat') equip(pr);
   closePanel();
 }
 const kindLabel = k => (k==='pickaxe' ? 'Pickaxe' : k==='glue' ? 'Super glue' : (ECO_NAME[k] || k).replace(/^./, c=>c.toUpperCase()));
@@ -3636,7 +3706,8 @@ function flatInteract(){
     $('tUse').hidden = !nearStatueFlat || !!panelKind;
     $('tSpawn').hidden = gameMode!=='sandbox';
     $('tPin').hidden = !(mg && mg.limb);
-    $('tStow').hidden = !(mg && mg.prop);
+    $('tStow').hidden = !((mg && mg.prop) || equipped);
+    $('tDrop').hidden = !equipped;
   }
   $('cross').hidden = document.pointerLockElement!==cvs;
 }
@@ -3693,6 +3764,7 @@ renderer.setAnimationLoop((time)=>{
   flyGeo.attributes.position.needsUpdate = true;
   mushrooms.forEach((m,i)=>{ m.scale.y = 0.6 + Math.sin(now*0.004+i)*0.03; });
   gameTick(dt, now);
+  poseEquipped(dt);
   grassTime.value = now/1000;
   drawBoard(now); drawHud(now);
   if(composer && !renderer.xr.isPresenting && (Q==='max' || corrupted || afterPass?.enabled || glitchPass?.enabled)) composer.render(); else renderer.render(scene, camera);
@@ -3727,7 +3799,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 32;
+const GAME_VERSION = 33;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
