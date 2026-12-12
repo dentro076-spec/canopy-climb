@@ -69,7 +69,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 29</small>
+    <small style="opacity:.6">Version 30</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -2853,7 +2853,7 @@ function weaverTick(dt, now){
 
 
 // ================= bolts economy: gold bars, recycler + shop, pickaxe, backpack, the mine =================
-const ECO_VAL = {goldbar:10, gold:20, diamond:50, emerald_s:230, emerald_b:340};
+const ECO_VAL = {goldbar:25, gold:20, diamond:50, emerald_s:230, emerald_b:340};
 const ECO_NAME = {goldbar:'gold bar', gold:'gold', diamond:'diamond', emerald_s:'small emerald', emerald_b:'big emerald'};
 const SHOP = [{id:'pickaxe', name:'Wooden pickaxe', price:100}, {id:'backpack', name:'Backpack', price:150}];
 const eco = Object.assign({bolts:0, pick:false, pack:false, items:[]}, LS.get('canopyEco', {}));
@@ -2949,7 +2949,7 @@ function drawShopScreen(){
     const it = SHOP[shopSel], owned = it.id==='pickaxe' ? eco.pick : eco.pack;
     x.fillStyle = '#ffd84a'; x.font = 'bold 32px monospace'; x.fillText(`${it.name}`, 20, 108);
     x.fillStyle = eco.bolts >= it.price ? '#7dffb0' : '#ff6b5b'; x.fillText(`${it.price} bolts${owned?'  (owned)':''}`, 20, 150);
-    x.fillStyle = '#9fe0ff'; x.font = '24px monospace'; x.fillText(eco.pack ? `Backpack: ${eco.items.length}/15` : 'Drop gold + gems in the top', 20, 196);
+    x.fillStyle = '#9fe0ff'; x.font = '24px monospace'; x.fillText(eco.pack ? `Backpack: ${eco.items.length}/15` : 'Bring gold bars here: 25 each', 20, 196);
   });
   shopScreen.material.map?.dispose(); shopScreen.material.map = t; shopScreen.material.needsUpdate = true;
 }
@@ -2990,9 +2990,10 @@ function buy(){
   toast(`You bought a ${it.name}! Grab it from the tray.`);
   [523,659,784].forEach((n,i)=>setTimeout(()=>beep(n,0.15,0.18),i*90)); buzzAll(0.8,150);
 }
-function hopperHas(p){
+function hopperHas(p, held){
   const l = machine.worldToLocal(v3.copy(p));
-  return Math.hypot(l.x, l.z) < 0.6 && l.y > 1.95 && l.y < 2.9;
+  if(Math.hypot(l.x, l.z) < 0.6 && l.y > 1.95 && l.y < 2.9) return true;          // dropped in the funnel
+  return !held && Math.abs(l.x) < 1.6 && l.z > -1.2 && l.z < 1.8 && l.y < 3;        // or let go right next to the machine
 }
 
 // ---------- the mine ----------
@@ -3106,7 +3107,7 @@ function ecoPointerDown(e){
     const h = raycaster.intersectObjects(machineButtons, false)[0];
     if(h && h.distance < 5){
       const b = h.object;
-      if(b.userData.hold) buyHold = {pid:e.pointerId, t0:performance.now()};
+      if(b.userData.hold){ const it = SHOP[shopSel]; if(eco.bolts < it.price){ toast(`You need ${it.price} bolts for the ${it.name}. You have ${eco.bolts}. Bring gold bars (25 each) to the machine.`); sfx(160,0.3,0.2,'square',0.6); } else buyHold = {pid:e.pointerId, t0:performance.now()}; }
       else b.userData.act();
       return true;
     }
@@ -3149,7 +3150,7 @@ function ecoTick(dt, now){
       for(const b of machineButtons){
         const l = b.worldToLocal(v3.copy(h.world));
         if(Math.abs(l.x) < b.userData.w/2 && Math.abs(l.y) < b.userData.h/2 && Math.abs(l.z) < 0.1){
-          if(b.userData.hold){ holding = true; if(!buyHold) buyHold = {pid:'vr', t0:now}; }
+          if(b.userData.hold){ const it = SHOP[shopSel]; if(eco.bolts < it.price){ if(!h.machineWas){ toast(`You need ${it.price} bolts. You have ${eco.bolts}.`); sfx(160,0.3,0.2,'square',0.6); } } else { holding = true; if(!buyHold) buyHold = {pid:'vr', t0:now}; } }
           else if(!h.machineWas){ b.userData.act(); buzz(h,0.5,40); }
           h.machineTouch = true;
         }
@@ -3168,7 +3169,7 @@ function ecoTick(dt, now){
   // props: hopper recycling, backpack pickup, equipping
   for(const pr of [...props]){
     if((pr.loc||curLoc.name)!==curLoc.name) continue;
-    if(curLoc===JUNGLE && isLoot(pr.kind) && hopperHas(pr.mesh.position)){
+    if(curLoc===JUNGLE && isLoot(pr.kind) && hopperHas(pr.mesh.position, !!pr.held)){
       addBolts(ECO_VAL[pr.kind], ECO_NAME[pr.kind]); sparkBurst(pr.mesh.position.clone(), 0xffd84a);
       if(pr.kind==='goldbar') barRespawns.push(now + 45000);
       removeProp(pr); continue;
@@ -3534,7 +3535,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 29;
+const GAME_VERSION = 30;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
