@@ -70,7 +70,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 37</small>
+    <small style="opacity:.6">Version 38</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -3891,6 +3891,7 @@ function leaveHollow(){
   setBlack(1); setTimeout(()=>setBlack(0), 400);
   if(hol && (hol.phase==='open' || hol.phase==='awake' || hol.phase==='scream')){ if(hol.thing){ hol.thing.mixer.stopAllAction(); scene.remove(hol.thing.root); hol.thing = null; } hol.phase = 'outside'; hol.t = now; setBloodWorld(true); toast('…'); }
   else if(hol && hol.phase==='explore'){ hol = null; }
+  else if(hol && hol.phase==='chase'){ stopRushMusic(); if(hol.thing){ scene.remove(hol.thing.root); hol.thing = null; } hol.phase = 'outside'; hol.t = now - 1500; setBloodWorld(true); toast('It is following you…'); }
 }
 function stopHollow(){
   if(!hol) return;
@@ -3907,7 +3908,7 @@ function makeThing(pos){
 }
 function hollowTick(dt, now){
   // enter / leave
-  if(mode!=='menu' && !dead && !(hol && hol.phase==='chase')){
+  if(mode!=='menu' && !dead && !(hol && hol.phase==='chase' && curLoc===JUNGLE)){
     camera.getWorldPosition(head);
     if(curLoc===JUNGLE){
       let go = head.distanceTo(HOLE) < 2.0;
@@ -3957,7 +3958,13 @@ function hollowTick(dt, now){
         if(el > 17.5){ scene.remove(hol.thing.root); hol.thing = null; hol.phase = 'awake'; toast('RUN. Get out of the cave!'); sfx(90,0.8,0.4,'sawtooth',0.5); }
       }
     }
-    if(el > 46 && curLoc.name==='hollow'){ toast('It is waiting outside…'); hol.t = now - 30000; }
+    if(hol.phase==='awake' && curLoc.name==='hollow' && el > 23.5 && !hol.thing){
+      // you stayed in the cave: it comes back for you in here
+      hol.thing = makeThing(HOL_GILLA.clone().add(new V3(0,0.45,0)));
+      if(!hol.thing){ stopHollow(); return; }
+      stopSound(hol.snd); hol.snd = {nodes:roar4(HOL_GILLA), timers:[]};
+      hol.phase = 'chase'; hol.t = now; hol.screamT = 4.5; startRushMusic(); toast('It is coming! Get to the exit!');
+    }
   }else if(hol.phase==='outside'){
     if(el > 3 && !hol.thing){
       camera.getWorldPosition(head); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -4351,7 +4358,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 37;
+const GAME_VERSION = 38;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
