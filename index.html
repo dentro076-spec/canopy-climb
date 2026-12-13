@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 43</small>
+    <small style="opacity:.6">Version 44</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -542,7 +542,8 @@ function vrStep(dt, now){
   simT += dt;
   if(zipRide){ rig.updateMatrixWorld(true); camera.getWorldPosition(head); for(const h of hands) if(h.src){ updateHand(h); h.touching = false; } return; }
   const anyTouching = hands.some(h=>h.touching);
-  if(!anyTouching){
+  if(!anyTouching && swimVR(dt)){}
+  else if(!anyTouching){
     vel.y -= GRAV*dt;
     vel.x *= 1-0.35*dt; vel.z *= 1-0.35*dt;
     rig.position.addScaledVector(vel, dt);
@@ -609,7 +610,7 @@ function vrStep(dt, now){
     history.length=0;
   }else if(!touchedNow){ history.length=0; }
 
-  if(rig.position.y < -15) respawn();
+  if(rig.position.y < (curLoc.minY ?? -15)) respawn();
 
   for(const h of hands){
     const gp = h.src?.gamepad;
@@ -657,7 +658,7 @@ function flatStep(dt, now){
       rig.rotation.set(0,yaw,0); camera.rotation.set(pitch,0,0);
       rig.updateMatrixWorld(true); camera.getWorldPosition(head);
       bodyCollide(dt);
-      if(rig.position.y < -15) respawn();
+      if(rig.position.y < (curLoc.minY ?? -15)) respawn();
       collectNear(head, 2.2, now, null); tmp.set(head.x, head.y-0.9, head.z); collectNear(tmp, 2.2, now, null);
       return;
     }
@@ -687,8 +688,8 @@ function flatStep(dt, now){
   }else if(keysMove){
     const k = Math.min(1, 2.5*dt); vel.x += (wx-vel.x)*k; vel.z += (wz-vel.z)*k;
   }
+  if(!swimFlat(dt, wx, wz)) vel.y -= GRAV*dt;
   jumpReq = false;
-  vel.y -= GRAV*dt;
   rig.position.addScaledVector(vel, dt);
   rig.rotation.set(0,yaw,0);
   camera.rotation.set(pitch,0,0);
@@ -698,7 +699,7 @@ function flatStep(dt, now){
   tmp.set(head.x, rig.position.y+0.7, head.z);
   if(pushOut(tmp, 0.3, push)){ push.y=0; rig.position.add(push); rig.updateMatrixWorld(true); camera.getWorldPosition(head); }
   flatGrounded = bodyCollide(dt);
-  if(rig.position.y < -15) respawn();
+  if(rig.position.y < (curLoc.minY ?? -15)) respawn();
   collectNear(head, 2.2, now, null);
   tmp.set(head.x, head.y-0.9, head.z); collectNear(tmp, 2.2, now, null);
 }
@@ -1107,7 +1108,7 @@ function createRoom(){
 function sanitizeState(d){
   const num3 = a => Array.isArray(a) && a.length>=3 ? a.slice(0,3).map(v=>+v||0) : [0,0,0];
   return {rk:cleanGrant(d.rk), gr:Array.isArray(d.gr) ? d.gr.slice(0,8).map(cleanGrant).filter(Boolean) : null, id:String(d.id).slice(0,40), n:cleanNick(d.n), c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:COLORS[0],
-    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','mine5','mine6','mine7','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
+    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','mine5','mine6','mine7','falls','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
 }
 function joinRoom(code){
   code = String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
@@ -1532,6 +1533,7 @@ function panelSpec(kind, o){
         buttons: ks.slice(0,7).map(k=>({label:`${kindLabel(k)}${c[k]>1?' x'+c[k]:''}`, act:()=>takeOut(k), color:'#2b7bb8'})).concat([{label:'Close', act:closePanel}])}; }
     case 'staff': return staffPanel();
     case 'roles': return rolesPanel();
+    case 'x5': return x5Panel();
     case 'spawn': return {title:'Spawn menu', body:['Pull an arm really far and it pops off!','Super glue it back on, or Fix all arms.'], buttons:[
       {label:'Fix all arms', act:()=>fixArms(), color:'#3d8a3a'},
       {label:'Spawn Grinner', act:()=>{ spawnDoll('grinner'); }, color:'#7a3bb8'},
@@ -1998,7 +2000,7 @@ function updateProps(dt){
       continue;
     }
     pr.vel.y -= GRAV*dt; pr.mesh.position.addScaledVector(pr.vel, dt); pr.mesh.rotation.x += pr.spin*dt;
-    const g = Math.max(groundAt(pr.mesh.position.x, pr.mesh.position.z, pr.mesh.position.y+0.3), -1) + 0.1;
+    const g = Math.max(groundAt(pr.mesh.position.x, pr.mesh.position.z, pr.mesh.position.y+0.3), curLoc.minY ?? -1) + 0.1;
     if(pr.mesh.position.y < g){ pr.mesh.position.y = g; pr.vel.multiplyScalar(0.3); pr.vel.y = 0; pr.spin *= 0.5; }
   }
   for(let i=fluffs.length-1;i>=0;i--){
@@ -2195,11 +2197,11 @@ camera.add(flashlight); camera.add(flashlight.target); flashlight.target.positio
 function setLocation(name){
   for(const k in LOCS) LOCS[k].group.visible = k===name;
   curLoc = LOCS[name]; boxes = curLoc.boxes;
-  const inside = name!=='jungle', isHollow = name==='hollow', isVoid = name==='void', isMine = name.startsWith('mine') || isHollow;
+  const inside = name!=='jungle', isHollow = name==='hollow', isVoid = name==='void', isMine = name.startsWith('mine') || isHollow, isFalls = name==='falls';
   const deep = (typeof DEEP!=='undefined') && DEEP.find(d=>d.name===name);
   skyDome.visible = sunDisc.visible = sun.visible = !inside;
-  hemi.intensity = isVoid ? 0.03 : isMine ? 0.3 : inside ? 0.06 : 1.0;
-  scene.fog.color.set(inside ? (isVoid ? 0x000000 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isMine ? 4 : inside ? 3 : 45; scene.fog.far = isVoid ? 17 : isMine ? 32 : inside ? 26 : 160;
+  hemi.intensity = isVoid ? 0.03 : isFalls ? 0.5 : isMine ? 0.3 : inside ? 0.06 : 1.0;
+  scene.fog.color.set(inside ? (isVoid ? 0x000000 : isFalls ? 0x0c1c26 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isFalls ? 8 : isMine ? 4 : inside ? 3 : 45; scene.fog.far = isVoid ? 17 : isFalls ? 70 : isMine ? 32 : inside ? 26 : 160;
   scene.background = inside ? new THREE.Color(0x040508) : null;
   scene.environment = inside ? null : envTex;
   flashlight.visible = inside;
@@ -3085,6 +3087,7 @@ const buyBar = new THREE.Mesh(new THREE.BoxGeometry(0.74,0.04,0.06), new THREE.M
 buyBar.position.set(-0.42, 0.68, 0.47); buyBar.scale.x = 0.001; machine.add(buyBar);
 
 function addBolts(n, why){
+  if(eco.x5 && n > 0) n *= 5;
   eco.bolts += n; saveEco();
   toast(`+${n} bolts${why?' ('+why+')':''} · total ${eco.bolts}`);
   beep(880,0.08,0.15); setTimeout(()=>beep(1320,0.1,0.15),70); buzzAll(0.5,60);
@@ -3198,7 +3201,7 @@ function hitOre(o, at){
   const now = performance.now(); if(now < mineHitCool || !o.alive) return; mineHitCool = now + 250;
   o.hp--; o.shake = 0.12;
   sfx(1300+Math.random()*300, 0.08, 0.25, 'triangle', 0.6); noiseBurst(0.08, 0.2, 3000, 1.5);
-  sparkBurst(at || o.pos.clone().setY(o.r), o.kind==='gold' ? 0xffd84a : o.kind==='diamond' ? 0x9ff4ff : 0x5bff8a);
+  sparkBurst(at || o.pos.clone().setY(o.pos.y + o.r), o.kind==='gold' ? 0xffd84a : o.kind==='diamond' ? 0x9ff4ff : 0x5bff8a);
   buzzAll(0.7, 60);
   if(o.hp <= 0){
     o.alive = false; o.g.visible = false; o.box.min.set(0,-200,0); o.box.max.set(0,-199,0); o.respawnAt = now + 90000;
@@ -3242,7 +3245,7 @@ function ecoTick(dt, now){
   // ores respawn and shake
   for(const o of ores){
     if(!o.alive && now > o.respawnAt){ o.alive = true; o.hp = o.hp0||3; o.g.visible = true; o.box.copy(o.box0); }
-    if(o.shake > 0){ o.shake *= Math.max(0, 1-dt*10); o.g.position.set(o.pos.x+(Math.random()-0.5)*o.shake, 0, o.pos.z+(Math.random()-0.5)*o.shake); }
+    if(o.shake > 0){ o.shake *= Math.max(0, 1-dt*10); o.g.position.set(o.pos.x+(Math.random()-0.5)*o.shake, o.pos.y, o.pos.z+(Math.random()-0.5)*o.shake); }
   }
   // gold bars come back somewhere else
   barRespawns = barRespawns.filter(t=>{ if(now > t){ spawnItem('goldbar', randomJungleSpot(), 'jungle'); return false; } return true; });
@@ -3309,7 +3312,7 @@ function ecoTick(dt, now){
     const tip = pick.mesh.localToWorld(new V3(0, 0.33, 0));
     if(pickPrevOk){
       const spd = tip.distanceTo(pickPrev)/Math.max(dt,1e-3);
-      if(spd > 1.6) for(const o of ores) if(o.alive && o.loc===curLoc.name && tip.distanceTo(v4.set(o.pos.x, o.r*0.7, o.pos.z)) < o.r+0.12){ hitOre(o, tip.clone()); break; }
+      if(spd > 1.6) for(const o of ores) if(o.alive && o.loc===curLoc.name && tip.distanceTo(v4.set(o.pos.x, o.pos.y + o.r*0.7, o.pos.z)) < o.r+0.12){ hitOre(o, tip.clone()); break; }
     }
     pickPrev.copy(tip); pickPrevOk = true;
   }else pickPrevOk = false;
@@ -3399,13 +3402,15 @@ function addDoor(L, pos, to, spawn, req, text, color){
   const lt = new THREE.PointLight(color, 4, 6, 2); lt.position.set(0,2.2,0.8); g.add(lt);
   DOORS.push({loc:L.name, pos:pos.clone(), to, spawn:spawn.clone(), req});
 }
-function placeOres(L, plan, avoid){
+function placeOres(L, plan, avoid, area){
   const keep = boxes; boxes = L.boxes;
+  const A = area || {x:0, z:0, w:40, d:34, y:0};
+  let lightN = 0;
   for(const kind of plan){
     let p = null;
     for(let t=0;t<80 && !p;t++){
-      const c = new V3(Math.random()*40-20, 0, Math.random()*34-17);
-      if(avoid.every(a=>c.distanceTo(a) > 4) && !blocked(v3.set(c.x,1.5,c.z), 1.0) && !ores.some(o=>o.loc===L.name && o.pos.distanceTo(c) < 2.4)) p = c;
+      const c = new V3(A.x + Math.random()*A.w - A.w/2, A.y, A.z + Math.random()*A.d - A.d/2);
+      if(avoid.every(a=>c.distanceTo(a) > 4) && (!A.ok || A.ok(c)) && !blocked(v3.set(c.x,A.y+1.5,c.z), 1.0) && !ores.some(o=>o.loc===L.name && o.pos.distanceTo(c) < 2.4)) p = c;
     }
     if(!p) continue;
     const big = kind.endsWith('_b'), r = big ? 1.0 : 0.72;
@@ -3419,11 +3424,12 @@ function placeOres(L, plan, avoid){
       cr.position.set(Math.cos(a)*r*0.85*Math.cos(el), r*0.7+Math.sin(el)*r*0.6, Math.sin(a)*r*0.85*Math.cos(el));
       cr.scale.y = 1.5; cr.lookAt(g.position.x, g.position.y+r*0.7, g.position.z); g.add(cr);
     }
-    const gl = new THREE.PointLight(gemMats[kind].emissive.getHex(), 2, 4, 2); gl.position.y = r; g.add(gl);
+    const gl = new THREE.PointLight(gemMats[kind].emissive.getHex(), 2, 4, 2); gl.position.y = r;
+    if(!A.lightEvery || (lightN++ % A.lightEvery) === 0){ g.add(gl); if(A.lightEvery){ gl.intensity = 6; gl.distance = 9; } }
     if(kind.startsWith('disco')) discoLights.push(gl);
     if(kind.startsWith('cursed')) cursedLights.push(gl);
     if(kind.startsWith('light')){ gl.intensity = big ? 14 : 9; gl.distance = big ? 11 : 8; lightOreLights.push(gl); }
-    const box = new THREE.Box3(new V3(p.x-r*0.8,0,p.z-r*0.8), new V3(p.x+r*0.8,r*1.2,p.z+r*0.8)); L.boxes.push(box);
+    const box = new THREE.Box3(new V3(p.x-r*0.8,p.y,p.z-r*0.8), new V3(p.x+r*0.8,p.y+r*1.2,p.z+r*0.8)); L.boxes.push(box);
     ores.push({kind, loc:L.name, g, rock, pos:p.clone(), r, hp:big?4:3, hp0:big?4:3, alive:true, box, box0:box.clone(), respawnAt:0, shake:0});
   }
   boxes = keep;
@@ -3466,6 +3472,230 @@ function buildDeep(d, i){
   const sign = labelSprite(d.title, '#ffd84a'); sign.position.set(16,3.4,0); sign.scale.multiplyScalar(1.5); L.group.add(sign);
 }
 DEEP.forEach(buildDeep);
+// ================= level 200: the waterfalls, cave paths down, and the Deep case =================
+Object.assign(ECO_VAL, {unknown_s:9600000, unknown_b:12304000});
+Object.assign(ECO_NAME, {unknown_s:'small unknown stone', unknown_b:'big unknown stone'});
+const unknownM = new THREE.MeshStandardMaterial({color:0x07000c, emissive:0x8a10ff, emissiveIntensity:2.2, roughness:0.2, metalness:0.5});
+gemMats.unknown_s = gemMats.unknown_b = unknownM;
+ORE_TITLE.unknown = 'unknown stone';
+const FALLS_SPAWN = new V3(26, 0, 0);
+const FALLS = beginLoc('falls'); FALLS.group.visible = false; FALLS.minY = -60; FALLS.water = []; FALLS.falls = [];
+const lakeTex = canvasTexture(256, 256, (x,w,h)=>{
+  x.fillStyle = '#2a6f9a'; x.fillRect(0,0,w,h);
+  for(let i=0;i<140;i++){ x.strokeStyle = `rgba(200,240,255,${0.08+Math.random()*0.2})`; x.lineWidth = 1+Math.random()*3; x.beginPath(); const X = Math.random()*w, Y = Math.random()*h; x.ellipse(X, Y, 8+Math.random()*26, 3+Math.random()*7, Math.random()*3, 0, 6.28); x.stroke(); }
+});
+lakeTex.wrapS = lakeTex.wrapT = THREE.RepeatWrapping;
+const caveFallTex = canvasTexture(64, 256, (x,w,h)=>{
+  x.fillStyle = '#9fdcff'; x.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){ x.fillStyle = `rgba(255,255,255,${0.2+Math.random()*0.6})`; x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*3, 20+Math.random()*90); }
+});
+caveFallTex.wrapS = caveFallTex.wrapT = THREE.RepeatWrapping; caveFallTex.repeat.set(1, 3);
+const waterMats = [];
+function addWater(L, x0, x1, y0, y1, z0, z1, cur, flowX, flowZ){
+  const box = new THREE.Box3(new V3(x0,y0,z0), new V3(x1,y1,z1));
+  const tex = lakeTex.clone(); tex.needsUpdate = true; tex.repeat.set((x1-x0)/6, (z1-z0)/6);
+  const m = new THREE.MeshStandardMaterial({map:tex, color:0x8fd0ff, emissive:0x0e4a70, emissiveMap:tex, emissiveIntensity:0.9, transparent:true, opacity:0.8, roughness:0.08, metalness:0.2, side:THREE.DoubleSide, depthWrite:false});
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), m); surf.rotation.x = -Math.PI/2; surf.position.set((x0+x1)/2, y1, (z0+z1)/2); surf.renderOrder = 2; L.group.add(surf);
+  const deepM = new THREE.MeshBasicMaterial({color:0x0a3a58, transparent:true, opacity:0.55, side:THREE.BackSide, depthWrite:false});
+  const vol = new THREE.Mesh(new THREE.BoxGeometry(x1-x0-0.05, y1-y0-0.05, z1-z0-0.05), deepM); vol.position.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2); L.group.add(vol);
+  waterMats.push({tex, fx:flowX||0, fz:flowZ||0});
+  L.water.push({box, cur:cur||null});
+}
+{
+  const rockF = std({map:TEX.stone, color:0x8a9aa8, roughness:0.9}), wetF = std({map:TEX.stone, color:0x6a7c8a, roughness:0.45}), deepRock = std({map:TEX.stone, color:0x7a6a90, roughness:0.85});
+  // --- top cave with the lake ---
+  solid(25,-2.5,0,10,5,40,rockF); solid(-25,-2.5,0,10,5,40,rockF);             // east and west shores (top y=0)
+  solid(0,-5,0,40,2,40,wetF);                                                    // lake floor (top y=-4)
+  solid(0,7,-20.5,62,26,1,rockF); solid(0,7,20.5,62,26,1,rockF);                 // north / south walls
+  solid(30.5,7,0,1,26,42,rockF);                                                 // east wall
+  solid(-30.5,7,-11.25,1,26,17.5,rockF); solid(-30.5,7,11.25,1,26,17.5,rockF);   // west wall with the tunnel hole
+  solid(-30.5,12.3,0,1,15.4,5,rockF);
+  solid(0,19.5,0,62,1,42,rockF);                                                 // ceiling
+  addWater(FALLS, -20, 20, -4, -0.3, -20, 20, null, 0.01, 0.006);
+  // six waterfalls
+  for(const zs of [-1,1]) for(const x of [-13,0,13]){
+    const z = zs*19.55;
+    const m = new THREE.MeshBasicMaterial({map:caveFallTex, color:0xdff4ff, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthWrite:false, fog:false});
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 18.4), m); pl.position.set(x, 8.9, z); pl.renderOrder = 3; FALLS.group.add(pl);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(4,0.6,1.4), rockF); lip.position.set(x, 18.2, z - zs*0.4); FALLS.group.add(lip);
+    const foam = new THREE.Mesh(new THREE.CircleGeometry(2.4, 20), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false})); foam.rotation.x = -Math.PI/2; foam.position.set(x, -0.25, z - zs*1.3); FALLS.group.add(foam);
+    FALLS.falls.push({x, z, zs, foam, zone:new THREE.Box3(new V3(x-1.7,-4,Math.min(z, z-zs*2.6)), new V3(x+1.7,18,Math.max(z, z-zs*2.6)))});
+  }
+  for(const x of [-13,0,13]){ const l = new THREE.PointLight(0xbfe6ff, 16, 34, 1.6); l.position.set(x, 6, 0); FALLS.group.add(l); }
+  for(const [x,c] of [[25,0xffd08a],[-25,0xffd08a]]){ const l = new THREE.PointLight(c, 5, 14, 2); l.position.set(x, 2.6, 0); FALLS.group.add(l); }
+  const s1 = labelSprite('Swim across the lake', '#bfe6ff'); s1.position.set(21, 2.4, -3); s1.scale.multiplyScalar(1.4); FALLS.group.add(s1);
+  const s2 = labelSprite('Deep case  ↓', '#c89bff'); s2.position.set(-28, 3.2, 0); s2.scale.multiplyScalar(1.4); FALLS.group.add(s2);
+  addDoor(FALLS, new V3(29.9,0,8), 'mine7', FWD_IN, 0, 'Back', 0x9fe0ff);
+
+  // --- cave paths down (stairs) ---
+  const H = 4.6;
+  const stairs = (alongX, a0, a1, c, y0, y1, n)=>{
+    for(let i=0;i<n;i++){
+      const t0 = a0 + (a1-a0)*i/n, t1 = a0 + (a1-a0)*(i+1)/n, mid = (t0+t1)/2, len = Math.abs(t1-t0), y = y0 + (y1-y0)*(i+1)/n;
+      if(alongX){ solid(mid, y-0.5, c, len+0.02, 1, 5, wetF); solid(mid, y+H+0.5, c, len+0.02, 1, 5, rockF); }
+      else      { solid(c, y-0.5, mid, 5, 1, len+0.02, wetF); solid(c, y+H+0.5, mid, 5, 1, len+0.02, rockF); }
+    }
+  };
+  const wallY = (x0,x1,z0,z1,y0,y1)=>solid((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),y1-y0,Math.abs(z1-z0),rockF);
+  stairs(true, -30, -57.5, 0, 0, -9, 12);                         // S1 west
+  solid(-60, -9.5, 0, 5, 1, 5, wetF); solid(-60, -9+H+0.5, 0, 5, 1, 5, rockF);       // landing 1
+  stairs(false, -2.5, -30, -60, -9, -18, 12);                      // S2 north
+  solid(-60, -18.5, -32.5, 5, 1, 5, wetF); solid(-60, -18+H+0.5, -32.5, 5, 1, 5, rockF);  // landing 2
+  stairs(true, -62.5, -90, -32.5, -18, -27, 12);                   // S3 west
+  wallY(-30,-63.5, 2.5,3.5, -10,5.5);  wallY(-30,-57.5, -3.5,-2.5, -10,5.5);
+  wallY(-63.5,-62.5, 3.5,-29.5, -20,-3.5); wallY(-57.5,-56.5, -2.5,-36, -20,-3.5);
+  wallY(-63.5,-90, -30,-29, -29,-12); wallY(-56.5,-90, -36,-35, -29,-12);
+  for(const [x,y,z] of [[-44,-2,0],[-60,-6.5,0],[-60,-15.5,-32.5],[-76,-20.5,-32.5]]){
+    const lm = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.3,0.2), new THREE.MeshStandardMaterial({color:0xc89bff, emissive:0xa070ff, emissiveIntensity:2.5})); lm.position.set(x, y+1, z); FALLS.group.add(lm);
+    const l = new THREE.PointLight(0xb890ff, 6, 14, 2); l.position.set(x, y+0.8, z); FALLS.group.add(l);
+  }
+
+  // --- the Deep case: a huge mine with a river ---
+  const CX = -130, CZ = -35, FY = -28.5;
+  solid(-151, FY-1.5, CZ, 38, 3, 80, deepRock); solid(-108, FY-1.5, CZ, 36, 3, 80, deepRock);   // floor both sides of the river
+  solid(-129, -31, CZ, 6, 1, 80, wetF);                                                 // river bed (top -30.5)
+  addWater(FALLS, -132, -126, -30.5, -28.9, -75, 5, new V3(0,0,2.2), 0, -0.25);
+  for(const z of [-55,-15]) solid(-129, FY-0.15, z, 8, 0.3, 2.2, std({map:TEX.plank, color:0x6a4a30}));   // bridges
+  for(const w of [[-90.5,-89.5, -75,-35, -29,-5],[-90.5,-89.5, -30,5, -29,-5],[-90.5,-89.5, -35,-30, -22.4,-5],[-170.5,-169.5, -75,5, -29,-5],[-170,-90, -75.5,-74.5, -29,-5],[-170,-90, 4.5,5.5, -29,-5]]){ const [x0,x1,z0,z1,y0,y1] = w; solid((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),y1-y0,Math.abs(z1-z0),deepRock); }
+  solid(CX, -5.5, CZ, 82, 1, 82, deepRock);                                                // ceiling
+  for(const [x,z] of [[-150,-55],[-110,-60],[-155,-15],[-105,-8],[-147,-38],[-112,-30]]) solid(x, -17, z, 4, 23, 4, deepRock);
+  for(const [x,z] of [[-150,-25],[-110,-45],[-150,-62],[-108,-5]]){ const l = new THREE.PointLight(0xb080ff, 18, 40, 1.6); l.position.set(x, -18, z); FALLS.group.add(l); }
+  const rl = new THREE.PointLight(0x40a0ff, 6, 26, 2); rl.position.set(-129, -26, -35); FALLS.group.add(rl);
+  const s3 = labelSprite('DEEP CASE', '#c89bff'); s3.position.set(-96, -23, -32.5); s3.scale.multiplyScalar(2.2); FALLS.group.add(s3);
+  const plan = [];
+  for(let k=0;k<34;k++) plan.push('unknown_s');
+  for(let k=0;k<10;k++) plan.push('unknown_b');
+  for(let k=0;k<6;k++) plan.push('gold');
+  placeOres(FALLS, plan, [], {x:CX, z:CZ, w:74, d:74, y:FY, lightEvery:7, ok:c=>Math.abs(c.x+129) > 4.8 && Math.hypot(c.x+92, c.z+32.5) > 7});
+}
+// door from the Mine of light
+addDoor(LOCS.mine7, new V3(-21.9,0,0), 'falls', FALLS_SPAWN, 200, 'Level 200 door', 0x7fd8ff);
+
+// --- x5 bolts machine on the shore ---
+const X5_POS = new V3(23.5, 0, -8);
+{
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.1,0.9), std({color:0x2a2a34, metalness:0.7, roughness:0.3})); base.position.set(X5_POS.x, 0.55, X5_POS.z); FALLS.group.add(base);
+  FALLS.boxes.push(new THREE.Box3().setFromCenterAndSize(new V3(X5_POS.x,0.55,X5_POS.z), new V3(0.9,1.1,0.9)));
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28,1), new THREE.MeshStandardMaterial({color:0xffe070, emissive:0xffb020, emissiveIntensity:2.2, metalness:0.6, roughness:0.2})); orb.position.set(X5_POS.x, 1.45, X5_POS.z); FALLS.group.add(orb);
+  const lab = labelSprite('x5 BOLTS · 5 000 000', '#ffd84a'); lab.position.set(X5_POS.x, 2.15, X5_POS.z); lab.scale.multiplyScalar(1.2); FALLS.group.add(lab);
+  const l = new THREE.PointLight(0xffc040, 3, 6, 2); l.position.set(X5_POS.x, 1.6, X5_POS.z); FALLS.group.add(l);
+  FALLS.x5orb = orb;
+}
+function x5Panel(){
+  const fmt = n => Math.floor(n).toLocaleString('en-US').replace(/,/g,' ');
+  return {title:'x5 bolts', body: eco.x5 ? ['You already have it!','Every bolt you earn counts x5.'] : ['Every bolt you earn counts x5. Forever.','Price: 5 000 000 bolts', 'You have: ' + fmt(eco.bolts)],
+    buttons: eco.x5 ? [{label:'Close', act:closePanel}] : [{label:'Buy x5', color:'#c8901b', act:()=>{
+      if(eco.bolts < 5000000){ toast(`Not enough bolts. You need ${fmt(5000000 - eco.bolts)} more.`); sfx(140,0.35,0.25,'square',0.6); return; }
+      eco.bolts -= 5000000; eco.x5 = true; saveEco(); closePanel();
+      toast('You bought x5 bolts! Every bolt now counts x5.'); [523,659,784,1047,1319].forEach((n,i)=>setTimeout(()=>beep(n,0.25,0.2),i*110)); buzzAll(0.8,200);
+    }}, {label:'Close', act:closePanel}]};
+}
+
+// --- swimming ---
+const hv = new V3();
+function waterAt(p){
+  const W = curLoc.water; if(!W) return null;
+  for(const w of W){ const b = w.box; if(p.x>b.min.x && p.x<b.max.x && p.z>b.min.z && p.z<b.max.z && p.y>b.min.y-0.3 && p.y<b.max.y) return w; }
+  return null;
+}
+function swimCommon(dt, w, bodyY){
+  const depth = w.box.max.y - bodyY;              // >0: body is under the surface
+  vel.y -= GRAV*dt*0.12;
+  if(depth > 0) vel.y += Math.min(depth, 1.2)*7*dt;
+  if(w.cur) vel.addScaledVector(w.cur, dt*1.3);
+  for(const f of (curLoc.falls||[])) if(f.zone.containsPoint(head)){ vel.y -= 6*dt; vel.z -= f.zs*2.5*dt; }
+}
+function swimVR(dt){
+  camera.getWorldPosition(head);
+  const w = waterAt(v3.set(head.x, head.y-0.35, head.z)); if(!w) return false;
+  swimCommon(dt, w, head.y-0.35);
+  for(const h of hands) if(h.src && h.swPrev && waterAt(h.world)===w){
+    hv.copy(h.world).sub(h.swPrev).divideScalar(Math.max(dt, 0.005));
+    if(hv.length() > 0.5) vel.addScaledVector(hv, -2.4*dt);
+  }
+  vel.multiplyScalar(1 - Math.min(1, 1.6*dt));
+  if(vel.length() > 5) vel.setLength(5);
+  rig.position.addScaledVector(vel, dt);
+  return true;
+}
+function swimFlat(dt, wx, wz){
+  const w = waterAt(v3.set(head.x, head.y-0.5, head.z)); if(!w) return false;
+  const k = Math.min(1, 2.5*dt); vel.x += (wx*0.55 - vel.x)*k; vel.z += (wz*0.55 - vel.z)*k;
+  swimCommon(dt, w, head.y-0.5);
+  if(keys.Space || touchJumpHeld) vel.y += 9*dt;
+  if(keys.KeyC || keys.ControlLeft) vel.y -= 7*dt;
+  if(jumpReq && head.y - w.box.max.y > -0.2) vel.y = 6.5;    // jump out of the water at the surface
+  const moving = Math.hypot(wx, wz) > 0.1;
+  if(moving && Math.hypot(rig.position.x - swimLast.x, rig.position.z - swimLast.z) < 0.01 && head.y - w.box.max.y > -0.5) vel.y = Math.max(vel.y, 6.5);   // swam into the shore: climb out
+  swimLast.copy(rig.position);
+  vel.y *= 1 - Math.min(1, 1.5*dt);
+  return true;
+}
+let touchJumpHeld = false; const swimLast = new V3();
+
+// --- per-frame: water, falls, the lagging unknown stone, x5 machine, sound ---
+let uw = false, fallsSnd = null, x5Cool = 0;
+function fallsTick(dt, now){
+  for(const wm of waterMats){ wm.tex.offset.x += wm.fx*dt*10; wm.tex.offset.y += wm.fz*dt*10; }
+  for(const h of hands){ if(!h.swPrev) h.swPrev = new V3(); h.swPrev.copy(h.world); }
+  const inF = curLoc===FALLS && mode!=='menu';
+  // waterfall sound (gets louder near the falls, quieter deep down; river sound in the Deep case)
+  if(actx){
+    if(!fallsSnd && inF){
+      if(!noiseBuf){ const n = actx.sampleRate; noiseBuf = actx.createBuffer(1,n,n); const d = noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i] = Math.random()*2-1; }
+      const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+      const g = actx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(actx.destination); s.start();
+      fallsSnd = {s, f, g};
+    }
+    if(fallsSnd){
+      let v = 0;
+      if(inF){ camera.getWorldPosition(head);
+        if(head.y > -6){ let d = 99; for(const fl of FALLS.falls) d = Math.min(d, Math.hypot(head.x-fl.x, head.z-fl.z)); v = 0.05 + 0.13*Math.max(0, 1 - d/22); }
+        else if(head.y < -24) v = 0.04*Math.max(0, 1 - Math.abs(head.x+129)/30);
+        if(uw) v *= 0.5; }
+      fallsSnd.g.gain.value += (v - fallsSnd.g.gain.value)*Math.min(1, dt*3);
+      fallsSnd.f.frequency.value = uw ? 350 : 900;
+    }
+  }
+  if(!inF){ if(uw){ uw = false; } return; }
+  caveFallTex.offset.y += dt*1.6;
+  for(const fl of FALLS.falls){ const s = 1 + Math.sin(now*0.006 + fl.x)*0.08; fl.foam.scale.set(s,s,s); }
+  camera.getWorldPosition(head);
+  // underwater view, and darker purple fog deep down
+  const w = waterAt(head);
+  uw = !!w && head.y < w.box.max.y - 0.05;
+  hemi.intensity = head.y < -20 ? 1.1 : 0.6;
+  if(uw){ scene.fog.color.set(0x0a3a50); scene.fog.near = 0.3; scene.fog.far = 9; }
+  else if(head.y < -20){ scene.fog.color.set(0x1c1028); scene.fog.near = 10; scene.fog.far = 75; }
+  else { scene.fog.color.set(0x0c1c26); scene.fog.near = 8; scene.fog.far = 70; }
+  // the unknown stone lags: it jumps, flickers and blinks black
+  if(head.y < -20){
+    unknownM.emissive.setHex(Math.random() < 0.06 ? 0x000000 : Math.random() < 0.5 ? 0x8a10ff : 0x5a00c0);
+    unknownM.emissiveIntensity = 1.6 + Math.random()*1.4;
+    for(const o of ores){
+      if(o.loc!=='falls' || !o.alive || !o.kind.startsWith('unknown')) continue;
+      if(o.glitch > 0){
+        o.glitch -= dt;
+        o.g.position.set(o.pos.x + (Math.random()-0.5)*0.5, o.pos.y + (Math.random()-0.5)*0.25, o.pos.z + (Math.random()-0.5)*0.5);
+        o.g.scale.setScalar(0.75 + Math.random()*0.6); o.g.visible = Math.random() > 0.3;
+        if(o.glitch <= 0){ o.g.position.copy(o.pos); o.g.scale.setScalar(1); o.g.visible = true; }
+      }else if(Math.random() < dt*0.5){
+        o.glitch = 0.08 + Math.random()*0.3;
+        if(Math.hypot(head.x-o.pos.x, head.z-o.pos.z) < 7) sfx(60 + Math.random()*300, 0.06, 0.05, 'square', 0.5);
+      }
+    }
+  }
+  // x5 machine
+  if(FALLS.x5orb){ FALLS.x5orb.rotation.y += dt; FALLS.x5orb.position.y = 1.45 + Math.sin(now*0.003)*0.06; }
+  if(!panelKind && now > x5Cool){
+    let near = mode!=='vr' && Math.hypot(head.x-X5_POS.x, head.z-X5_POS.z) < 1.5 && head.y > -1;
+    if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(FALLS.x5orb.position) < 0.45) near = true;
+    if(near){ x5Cool = now + 3000; openPanel('x5'); }
+  }
+}
+
+buildGroup = scene; buildBoxes = JUNGLE.boxes;
 // the first level door, in the normal mine's west wall
 addDoor(LOCS.mine, new V3(-21.9,0,-8), 'mine2', BACK_IN, 20, 'Level 20 door', 0xffd84a);
 buildGroup = scene; buildBoxes = JUNGLE.boxes;
@@ -3480,7 +3710,7 @@ function goDoor(dr){
   setBlack(1); setTimeout(()=>setBlack(0), 350);
   sfx(120,0.5,0.25,'sawtooth',0.5); noiseBurst(0.5,0.15,300,0.6);
   const d = DEEP.find(x=>x.name===dr.to);
-  toast(d ? `${d.title}! Mine the ${ORE_TITLE[d.ore]}.` : 'Back in the mine.');
+  toast(d ? `${d.title}! Mine the ${ORE_TITLE[d.ore]}.` : dr.to==='falls' ? 'The waterfalls! Swim across the lake. The Deep case is far below…' : 'Back in the mine.');
 }
 
 // ---------- inventory ----------
@@ -4254,6 +4484,7 @@ function gameTick(dt, now){
   dragTick(now);
   hollowTick(dt, now);
   staffTick(dt, now);
+  fallsTick(dt, now);
   jungleTick(dt, now);
   ecoTick(dt, now);
   eco2Tick(now);
@@ -4594,7 +4825,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 43;
+const GAME_VERSION = 44;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
