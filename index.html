@@ -59,7 +59,8 @@ small{display:block;opacity:.85;min-height:1.5em}
     <h2>You</h2>
     <div class="row"><label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" style="flex:1"></div>
     <div id="colors" class="row" style="margin-top:8px" aria-label="Fur colour"></div>
-    <p style="margin-top:8px">Your friend code: <span id="mycode"></span> <button id="copy" class="sm">Copy</button></p>
+    <p style="margin-top:8px">Your friend code: <span id="mycode"></span> <button id="copy" class="sm">Copy</button> <b id="myrolebox" style="color:#5fd0ff"></b></p>
+    <details style="margin-top:4px;opacity:.7"><summary style="font-size:13px">Owner</summary><div class="row"><input id="ownerkey" placeholder="Owner key" autocomplete="off" style="flex:1"><button id="ownerset" class="sm">Set</button></div></details>
 
     <h2>Private room</h2>
     <div id="roombox"></div>
@@ -70,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 39</small>
+    <small style="opacity:.6">Version 40</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -1000,7 +1001,7 @@ function netMsg(t){ $('netmsg').textContent = t; }
 function roomMsg(t){ $('roommsg').textContent = t; }
 
 function myState(){
-  const st = {t:'s', id:me.code, n:me.nick, c:me.color, L:curLoc.name, m:me.monster?1:0, lv:eco.level, fc:me.code, pp: popOut && Date.now()-popOut.at < 1500 ? popOut : null, fx: fixOut && Date.now()-fixOut.at < 1500 ? fixOut : null, dr: dragOut ? {v:dragOut.v, p:dragOut.p.toArray().map(r2)} : null};
+  const st = {t:'s', id:me.code, n:me.nick, c:me.color, L:curLoc.name, m:me.monster?1:0, lv:eco.level, fc:me.code, pp: popOut && Date.now()-popOut.at < 1500 ? popOut : null, fx: fixOut && Date.now()-fixOut.at < 1500 ? fixOut : null, dr: dragOut ? {v:dragOut.v, p:dragOut.p.toArray().map(r2)} : null, ...roleNet()};
   camera.getWorldPosition(head);
   let y;
   if(mode==='vr'){ camera.getWorldDirection(fwd); y = Math.atan2(-fwd.x,-fwd.z); }
@@ -1086,7 +1087,7 @@ function createRoom(){
 }
 function sanitizeState(d){
   const num3 = a => Array.isArray(a) && a.length>=3 ? a.slice(0,3).map(v=>+v||0) : [0,0,0];
-  return {id:String(d.id).slice(0,40), n:cleanNick(d.n), c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:COLORS[0],
+  return {rk:cleanGrant(d.rk), gr:Array.isArray(d.gr) ? d.gr.slice(0,8).map(cleanGrant).filter(Boolean) : null, id:String(d.id).slice(0,40), n:cleanNick(d.n), c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:COLORS[0],
     h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
 }
 function joinRoom(code){
@@ -1209,7 +1210,7 @@ function clApply(peers){
     if(p.sameTab || p.kind!=='viewer') continue;
     const st = p.presence || {};
     if(!Array.isArray(st.h)) continue;
-    list.push({n:st.n, c:st.c, h:st.h, l:st.l, r:st.r, L:st.L, m:st.m, dr:st.dr, fc:st.fc, pp:st.pp, fx:st.fx, lv:st.lv, id:p.peer});
+    list.push({n:st.n, c:st.c, h:st.h, l:st.l, r:st.r, L:st.L, m:st.m, dr:st.dr, fc:st.fc, pp:st.pp, fx:st.fx, lv:st.lv, rk:cleanGrant(st.rk), gr:Array.isArray(st.gr) ? st.gr.slice(0,8).map(cleanGrant).filter(Boolean) : null, id:p.peer});
     if(st.it===true && (!otherIt || p.peer<otherIt)) otherIt = p.peer;
     if(st.tv===selfId && typeof st.ta==='number' && st.ta>lastTaggedAt && !itMine){
       lastTaggedAt = st.ta; itMine = true; lastTagSent = now + 1500; tagOut = null;
@@ -1235,7 +1236,7 @@ function clTick(){
   if(players.length<2) itMine = false;
   if(tagOut && Date.now()-tagOut.at > 4000) tagOut = null;
   const st = mode==='menu' ? {} : myState();
-  named.presence({n:me.nick, c:me.color, L:curLoc.name, m:me.monster?1:0, dr:st.dr||null, fc:me.code, lv:eco.level, pp:st.pp||null, fx:st.fx||null, h:st.h||null, l:st.l||null, r:st.r||null, it:itMine,
+  named.presence({n:me.nick, c:me.color, L:curLoc.name, m:me.monster?1:0, dr:st.dr||null, fc:me.code, lv:eco.level, pp:st.pp||null, fx:st.fx||null, h:st.h||null, l:st.l||null, r:st.r||null, rk:st.rk||null, gr:st.gr||null, it:itMine,
     tv:tagOut?tagOut.v:null, ta:tagOut?tagOut.at:null}).catch(()=>{});
   clApply(peers);
 }
@@ -1363,6 +1364,7 @@ function renderRoom(){
 $('nick').value = me.nick;
 $('nick').addEventListener('input', ()=>{ me.nick = cleanNick($('nick').value); LS.set('canopyMe', {...LS.get('canopyMe',me), nick:me.nick}); lobbyPresence(); });
 $('nick').addEventListener('change', ()=>{ $('nick').value = me.nick; });
+$('ownerset').addEventListener('click', async ()=>{ const d = $('ownerkey').value.trim(); $('ownerkey').value = ''; const ok = /^[A-Za-z0-9_-]{43}$/.test(d) && await setOwnerKey(d); $('ownerset').textContent = ok ? 'Owner ★' : 'Wrong key'; setTimeout(()=>$('ownerset').textContent='Set', 2500); });
 $('mycode').textContent = me.code;
 $('copy').addEventListener('click', async ()=>{
   try{ await navigator.clipboard.writeText(me.code); $('copy').textContent='Copied'; }
@@ -1509,6 +1511,8 @@ function panelSpec(kind, o){
     case 'inv': { const c = invCounts(), ks = Object.keys(c);
       return {title:`Inventory ${eco.inv.length}/${INV_MAX}`, body: ks.length ? ['Tap an item to take it out.'] : ['Empty. Put things away:', mode==='vr' ? 'hold an item and pull the trigger' : 'hold an item and press T'],
         buttons: ks.slice(0,7).map(k=>({label:`${kindLabel(k)}${c[k]>1?' x'+c[k]:''}`, act:()=>takeOut(k), color:'#2b7bb8'})).concat([{label:'Close', act:closePanel}])}; }
+    case 'staff': return staffPanel();
+    case 'roles': return rolesPanel();
     case 'spawn': return {title:'Spawn menu', body:['Pull an arm really far and it pops off!','Super glue it back on, or Fix all arms.'], buttons:[
       {label:'Fix all arms', act:()=>fixArms(), color:'#3d8a3a'},
       {label:'Spawn Grinner', act:()=>{ spawnDoll('grinner'); }, color:'#7a3bb8'},
@@ -4002,46 +4006,186 @@ function hollowTick(dt, now){
   }
 }
 
-// ================= staff room (locked for now) =================
-const STAFF_POS = new V3(3.5, 0, 6.4);
+// ================= roles (only the owner can give them) + staff room =================
+const OWNER_PUB = {"x":"BQ5TyMflaJnh1lEchJUMD4_vtkKQqFGAjJdSQM0wlQM","y":"DObLy1-f6_iNPW7cv3dphutl_kRmru7BEcpRUcDvQJU"};
+const ECDSA = {name:'ECDSA', namedCurve:'P-256'}, SIGN = {name:'ECDSA', hash:'SHA-256'};
+let pubKey = null, ownerKey = null, myRole = LS.get('canopyStaffRole', null), myRoleOk = null;
+const roleCache = new Map(), roleTags = new Map(), grantsOut = [];
+const b64u = {
+  enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+  dec: s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/') + '==='.slice((s.length+3)%4)), c=>c.charCodeAt(0)),
+};
+const roleText = g => new TextEncoder().encode('canopy-role|'+g.fc+'|'+g.r+'|'+g.t);
+async function verifyRole(g){
+  if(!pubKey || !g || typeof g.s!=='string') return null;
+  if(roleCache.has(g.s)) return roleCache.get(g.s);
+  roleCache.set(g.s, null);
+  let ok = false;
+  try{ ok = await crypto.subtle.verify(SIGN, pubKey, b64u.dec(g.s), roleText(g)); }catch{}
+  const r = ok && (g.r==='owner' || g.r==='moderator' || g.r==='none') ? g.r : null;
+  roleCache.set(g.s, r); return r;
+}
+async function signRole(fc, r){
+  const g = {fc, r, t:Date.now()};
+  g.s = b64u.enc(await crypto.subtle.sign(SIGN, ownerKey, roleText(g)));
+  roleCache.set(g.s, r); return g;
+}
+async function refreshMyRole(){
+  if(ownerKey && !(myRole && myRole.fc===me.code && myRole.r==='owner')){ myRole = await signRole(me.code, 'owner'); LS.set('canopyStaffRole', myRole); }
+  const r = myRole && myRole.fc===me.code ? await verifyRole(myRole) : null;
+  myRoleOk = r==='owner' || r==='moderator' ? r : null;
+  const el = document.getElementById('myrolebox');
+  if(el) el.textContent = myRoleOk==='owner' ? 'Your role: ★ OWNER' : myRoleOk==='moderator' ? 'Your role: MODERATOR' : '';
+}
+async function setOwnerKey(d){
+  try{
+    const k = await crypto.subtle.importKey('jwk', {kty:'EC', crv:'P-256', x:OWNER_PUB.x, y:OWNER_PUB.y, d, ext:true}, ECDSA, false, ['sign']);
+    const t = new TextEncoder().encode('check'), s = await crypto.subtle.sign(SIGN, k, t);
+    if(!await crypto.subtle.verify(SIGN, pubKey, s, t)) return false;
+    ownerKey = k; LS.set('canopyOwner', d); await refreshMyRole(); return true;
+  }catch{ return false; }
+}
+async function initRoles(){
+  try{ pubKey = await crypto.subtle.importKey('jwk', {kty:'EC', crv:'P-256', x:OWNER_PUB.x, y:OWNER_PUB.y, ext:true}, ECDSA, false, ['verify']); }catch{ return; }
+  let d = null;
+  try{ const m = location.hash.match(/owner=([A-Za-z0-9_-]{43})/); if(m){ d = m[1]; window.history.replaceState(null, '', location.pathname + location.search); } }catch{}
+  d = d || LS.get('canopyOwner', null);
+  if(d && await setOwnerKey(d)) toast('Welcome back, owner ★');
+  await refreshMyRole();
+}
+async function giveRole(fc, r){
+  if(!ownerKey) return;
+  const g = await signRole(fc, r);
+  for(let i=grantsOut.length-1;i>=0;i--) if(grantsOut[i].g.fc===fc) grantsOut.splice(i,1);
+  grantsOut.push({g, at:performance.now()});
+}
+function roleNet(){
+  const now = performance.now();
+  while(grantsOut.length && (now - grantsOut[0].at > 20000 || grantsOut.length > 8)) grantsOut.shift();
+  return {rk: myRoleOk ? myRole : null, gr: grantsOut.length ? grantsOut.map(o=>o.g) : null};
+}
+const cleanGrant = g => g && typeof g.fc==='string' && typeof g.r==='string' && typeof g.s==='string' && typeof g.t==='number' ? {fc:g.fc.slice(0,8), r:g.r.slice(0,12), t:g.t, s:g.s.slice(0,120)} : null;
+let roleAcc = 0;
+function rolesTick(dt){
+  // tags above other players' heads
+  for(const [id, tag] of roleTags) if(!others.has(id)){ scene.remove(tag.s); roleTags.delete(id); }
+  for(const [id, av] of others){
+    const p = av.tgt, rk = p && p.rk;
+    const r = rk && rk.fc===p.fc ? roleCache.get(rk.s) : null;
+    if(rk && !roleCache.has(rk.s)) verifyRole(rk);
+    const want = r==='owner' || r==='moderator' ? r : null;
+    let tag = roleTags.get(id);
+    if((tag?.r||null) !== want){
+      if(tag){ scene.remove(tag.s); roleTags.delete(id); tag = null; }
+      if(want){ const s = labelSprite(want==='owner' ? '★ OWNER' : 'MODERATOR', want==='owner' ? '#ffd84a' : '#5fd0ff'); s.scale.multiplyScalar(0.85); scene.add(s); tag = {r:want, s}; roleTags.set(id, tag); }
+    }
+    if(tag){ tag.s.position.set(av.head.x, av.head.y + 0.68, av.head.z); tag.s.visible = av.root.visible; }
+  }
+  // roles the owner just gave to me
+  roleAcc += dt; if(roleAcc < 0.5) return; roleAcc = 0;
+  for(const av of others.values()){
+    const gr = av.tgt && av.tgt.gr; if(!Array.isArray(gr)) continue;
+    for(const g of gr){
+      if(!g || g.fc!==me.code || g.r==='owner' || (myRole && myRole.fc===me.code && g.t <= myRole.t) || ownerKey) continue;
+      verifyRole(g).then(r=>{
+        if(!r || (myRole && myRole.fc===me.code && g.t <= myRole.t)) return;
+        myRole = g; LS.set('canopyStaffRole', g); refreshMyRole();
+        toast(r==='moderator' ? 'The owner made you a MODERATOR! The staff room is open for you.' : 'The owner took your Moderator role away.');
+        buzzAll(0.6, 150);
+      });
+    }
+  }
+}
+
+const STAFF_POS = new V3(3.5, 0, 6.6);
 const staffDoor = (()=>{
-  const g = new THREE.Group(); g.position.copy(STAFF_POS); g.rotation.y = Math.atan2(-STAFF_POS.x, -STAFF_POS.z); JUNGLE.group.add(g);
-  const wallM = std({map:TEX.plank, color:0x8a7a68, roughness:0.85});
-  const W = 2.4, H = 2.5, D = 2.2;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W,H,D), wallM); body.position.set(0, H/2, -D/2); body.castShadow = body.receiveShadow = true; g.add(body);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(W+0.3,0.15,D+0.3), std({color:0x3a3a40, roughness:0.7})); roof.position.set(0, H+0.07, -D/2); roof.castShadow = true; g.add(roof);
-  // little door
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.85,1.75,0.06), std({color:0x4a6a8a, roughness:0.5, metalness:0.2})); door.position.set(0, 0.875, 0.03); g.add(door);
-  const fr = std({color:0xd0d0d0, metalness:0.5, roughness:0.4});
-  for(const [x,y,w,h] of [[-0.47,0.9,0.08,1.84],[0.47,0.9,0.08,1.84],[0,1.84,1.02,0.08]]){ const f = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.1), fr); f.position.set(x,y,0.04); g.add(f); }
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8), std({color:0xd8b040, metalness:0.9, roughness:0.25})); knob.position.set(0.3, 0.9, 0.1); g.add(knob);
-  // name plate on the door
+  // shed faces the spawn (door on its -z side); kept axis-aligned so the walls collide exactly
+  const g = new THREE.Group(); g.position.copy(STAFF_POS); g.rotation.y = Math.PI; JUNGLE.group.add(g);
+  const wallM = std({map:TEX.plank, color:0x8a7a68, roughness:0.85}), inM = std({color:0xcfc6b8, roughness:0.9});
+  const W = 2.6, H = 2.5, D = 2.4, T = 0.12, DW = 1.0, DH = 1.9;
+  const walls = [];
+  const wall = (w,h,d,x,y,z,m=wallM)=>{ const mm = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); mm.position.set(x,y,z); mm.castShadow = mm.receiveShadow = true; g.add(mm); walls.push(mm); return mm; };
+  wall(W, H, T, 0, H/2, -D+T/2);                 // back
+  wall(T, H, D, -W/2+T/2, H/2, -D/2);            // sides
+  wall(T, H, D,  W/2-T/2, H/2, -D/2);
+  const sideW = (W-DW)/2;
+  wall(sideW, H, T, -(DW/2+sideW/2), H/2, -T/2);  // front, left and right of the door
+  wall(sideW, H, T,  (DW/2+sideW/2), H/2, -T/2);
+  wall(DW, H-DH, T, 0, DH+(H-DH)/2, -T/2);       // above the door
+  const roof = wall(W+0.3, 0.15, D+0.3, 0, H+0.07, -D/2, std({color:0x3a3a40, roughness:0.7}));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W-2*T, 0.04, D-2*T), std({color:0x6a5040, roughness:0.8})); floor.position.set(0, 0.02, -D/2); floor.receiveShadow = true; g.add(floor);
+  // little door on a hinge
+  const hinge = new THREE.Group(); hinge.position.set(-DW/2+0.04, 0, 0.02); g.add(hinge);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(DW-0.08, DH-0.04, 0.06), std({color:0x4a6a8a, roughness:0.5, metalness:0.2})); door.position.set((DW-0.08)/2, DH/2, 0); hinge.add(door);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8), std({color:0xd8b040, metalness:0.9, roughness:0.25})); knob.position.set(DW-0.2, DH*0.48, 0.07); hinge.add(knob);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 80; const cx = cv.getContext('2d');
   cx.fillStyle = '#f4f0e4'; cx.fillRect(0,0,256,80); cx.strokeStyle = '#333'; cx.lineWidth = 6; cx.strokeRect(3,3,250,74);
   cx.fillStyle = '#222'; cx.font = 'bold 38px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('STAFF ROOM', 128, 42);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.76,0.24), new THREE.MeshBasicMaterial({map:tx})); plate.position.set(0, 1.45, 0.065); g.add(plate);
-  const lamp = new THREE.PointLight(0xffe0a0, 2.5, 5, 2); lamp.position.set(0, 2.1, 0.6); g.add(lamp);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.76,0.24), new THREE.MeshBasicMaterial({map:tx})); plate.position.set((DW-0.08)/2, DH*0.75, 0.035); hinge.add(plate);
+  const fr = std({color:0xd0d0d0, metalness:0.5, roughness:0.4});
+  for(const [x,y,w,h] of [[-DW/2-0.03,DH/2,0.07,DH],[DW/2+0.03,DH/2,0.07,DH],[0,DH+0.03,DW+0.13,0.07]]){ const f = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.16), fr); f.position.set(x,y,0); g.add(f); }
+  const lamp = new THREE.PointLight(0xffe0a0, 2.5, 5, 2); lamp.position.set(0, 2.15, 0.6); g.add(lamp);
+  // inside (empty for now)
+  const inLamp = new THREE.PointLight(0xfff0d0, 3, 4, 2); inLamp.position.set(0, 2.1, -D/2); g.add(inLamp);
+  const sign = labelSprite('Coming soon…', '#5fd0ff'); sign.position.set(0, 1.7, -D+0.3); g.add(sign);
   g.updateMatrixWorld(true);
-  JUNGLE.boxes.push(new THREE.Box3().setFromObject(body));
-  const front = new V3(0, 0, 0.5).applyMatrix4(g.matrixWorld);
-  return {g, door, knob, front, rattle:0, wob:0};
+  for(const m of walls) JUNGLE.boxes.push(new THREE.Box3().setFromObject(m));
+  door.updateMatrixWorld(true);
+  const doorBox = new THREE.Box3().setFromObject(door); doorBox.expandByScalar(0.02); JUNGLE.boxes.push(doorBox);
+  const front = new V3(0, 0, 0.55).applyMatrix4(g.matrixWorld);
+  const inside = new V3(0, 0, -D/2).applyMatrix4(g.matrixWorld);
+  return {g, hinge, door, doorBox, front, inside, rattle:0, wob:0, open:0, openT:0, closeAt:0};
 })();
+function openStaffDoor(){
+  staffDoor.openT = 1; staffDoor.closeAt = performance.now() + 9000;
+  const i = JUNGLE.boxes.indexOf(staffDoor.doorBox); if(i>=0) JUNGLE.boxes.splice(i,1);
+  sfx(300,0.12,0.2,'triangle',-0.3); toast(myRoleOk==='owner' ? 'Welcome, owner ★' : 'Welcome, moderator!');
+}
 function staffTick(dt, now){
+  rolesTick(dt);
   if(curLoc!==JUNGLE || mode==='menu' || dead) return;
-  staffDoor.wob = Math.max(0, staffDoor.wob - dt);
-  staffDoor.door.rotation.y = staffDoor.wob > 0 ? Math.sin(now*0.06)*0.02 : 0;
-  camera.getWorldPosition(head);
-  let touch = mode!=='vr' && flatDist(head, staffDoor.front) < 1.0;
-  if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(v3.set(staffDoor.front.x, 0.9, staffDoor.front.z)) < 0.45) touch = true;
-  if(touch && now > staffDoor.rattle){
-    staffDoor.rattle = now + 2200; staffDoor.wob = 0.5;
-    sfx(220,0.06,0.25,'square',0.25); setTimeout(()=>sfx(180,0.06,0.25,'square',0.25), 120); setTimeout(()=>sfx(240,0.05,0.2,'square',0.2), 260);
-    buzzAll(0.3, 80);
-    toast('Staff room · locked. It does not open… yet.');
+  const sd = staffDoor;
+  // door swing
+  if(sd.openT && now > sd.closeAt){
+    camera.getWorldPosition(head);
+    const inWay = flatDist(head, sd.front) < 0.9 || flatDist(head, sd.inside) < 1.0;
+    if(!inWay){ sd.openT = 0; if(!JUNGLE.boxes.includes(sd.doorBox)) JUNGLE.boxes.push(sd.doorBox); sfx(200,0.1,0.2,'triangle',0.2); }
   }
+  sd.open += ((sd.openT ? 1 : 0) - sd.open) * Math.min(1, dt*5);
+  sd.wob = Math.max(0, sd.wob - dt);
+  sd.hinge.rotation.y = sd.open*1.6 + (sd.wob > 0 ? Math.sin(now*0.06)*0.02 : 0);
+  if(sd.openT) return;
+  camera.getWorldPosition(head);
+  let touch = mode!=='vr' && flatDist(head, sd.front) < 1.0;
+  if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(v3.set(sd.front.x, 0.95, sd.front.z)) < 0.5) touch = true;
+  if(!touch || now < sd.rattle) return;
+  sd.rattle = now + 2200;
+  if(myRoleOk==='owner'){ if(!panelKind) openPanel('staff'); return; }
+  if(myRoleOk==='moderator'){ openStaffDoor(); return; }
+  sd.wob = 0.5;
+  sfx(220,0.06,0.25,'square',0.25); setTimeout(()=>sfx(180,0.06,0.25,'square',0.25), 120); setTimeout(()=>sfx(240,0.05,0.2,'square',0.2), 260);
+  buzzAll(0.3, 80);
+  toast('Staff room · locked. Only staff can open it.');
+}
+function staffPanel(){
+  return {title:'Staff room · owner', body:['You are the owner ★'], buttons:[
+    {label:'Open the door', act:()=>{ closePanel(); openStaffDoor(); }, color:'#3d8a3a'},
+    {label:'Give roles', act:()=>openPanel('roles'), color:'#2b7bb8'},
+    {label:'Close', act:closePanel}]};
+}
+function rolesPanel(){
+  const list = [];
+  for(const [id, av] of others){ const p = av.tgt; if(!p || !p.fc || p.fc===me.code || list.some(o=>o.fc===p.fc)) continue; list.push({fc:p.fc, n:p.n||av.nick, r:roleTags.get(id)?.r || null}); }
+  const pending = fc => grantsOut.find(o=>o.g.fc===fc)?.g.r;
+  return {title:'Give roles', body: list.length ? ['Tap a player to change their role.'] : ['Nobody is in your room right now.','Players must be in your room.'],
+    buttons: list.slice(0,6).map(o=>{ const mod = (pending(o.fc) || o.r) === 'moderator';
+      return {label: mod ? 'Remove Mod: '+o.n : 'Make Mod: '+o.n, color: mod ? '#b8261b' : '#2b7bb8',
+        act: async ()=>{ await giveRole(o.fc, mod ? 'none' : 'moderator'); toast(mod ? o.n+' is not a moderator anymore' : o.n+' is now a MODERATOR'); openPanel('roles'); }}; })
+      .concat([{label:'Back', act:()=>openPanel('staff')}])};
 }
 
+initRoles();
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
   if(curLoc===JUNGLE) drawLeaderboard();
@@ -4399,7 +4543,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 39;
+const GAME_VERSION = 40;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
