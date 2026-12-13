@@ -70,7 +70,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 36</small>
+    <small style="opacity:.6">Version 37</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -2172,7 +2172,7 @@ camera.add(flashlight); camera.add(flashlight.target); flashlight.target.positio
 function setLocation(name){
   for(const k in LOCS) LOCS[k].group.visible = k===name;
   curLoc = LOCS[name]; boxes = curLoc.boxes;
-  const inside = name!=='jungle', isVoid = name==='void' || name==='hollow', isMine = name.startsWith('mine');
+  const inside = name!=='jungle', isHollow = name==='hollow', isVoid = name==='void', isMine = name.startsWith('mine') || isHollow;
   const deep = (typeof DEEP!=='undefined') && DEEP.find(d=>d.name===name);
   skyDome.visible = sunDisc.visible = sun.visible = !inside;
   hemi.intensity = isVoid ? 0.03 : isMine ? 0.3 : inside ? 0.06 : 1.0;
@@ -3734,7 +3734,7 @@ const HOLE = new V3(HOLLOW_ROCK.x + 2.6, 1.0, HOLLOW_ROCK.z + 2.6);   // the dar
   hole.position.copy(HOLE); hole.lookAt(HOLE.x+1, HOLE.y, HOLE.z+1); hole.position.addScaledVector(new V3(1,0,1).normalize(), 0.35); JUNGLE.group.add(hole);
 }
 // ---------- the cave maze ----------
-const HN = 8, HC = 5, HH = 4.5;
+const HN = 5, HC = 5, HH = 4.5;
 const hcell = (i,j)=> new V3((i-(HN-1)/2)*HC, 0, (j-(HN-1)/2)*HC);
 let HW = null, HOL_EXIT = null, HOL_GILLA = null;
 function hOpen(i,j,a,b){ if(a===i+1) return !HW[i][j].e; if(a===i-1) return !HW[a][b].e; if(b===j+1) return !HW[i][j].s; if(b===j-1) return !HW[a][b].s; return false; }
@@ -3750,7 +3750,7 @@ function buildHollow(){
     if(a===i+1) W[i][j].e=false; else if(a===i-1) W[a][b].e=false; else if(b===j+1) W[i][j].s=false; else W[a][b].s=false;
     seen[a][b] = true; st.push([a,b]);
   }
-  for(let k=0;k<6;k++){ const i = Math.random()*(HN-1)|0, j = Math.random()*(HN-1)|0; if(Math.random()<0.5) W[i][j].e=false; else W[i][j].s=false; }
+  for(let k=0;k<3;k++){ const i = Math.random()*(HN-1)|0, j = Math.random()*(HN-1)|0; if(Math.random()<0.5) W[i][j].e=false; else W[i][j].s=false; }
   HW = W;
   const rockM = std({map:TEX.stone, color:0x5a4a3a, roughness:0.97}), floorM = std({map:TEX.stone, color:0x3a2e24, roughness:1});
   const half = HN*HC/2, T = 0.6;
@@ -3775,10 +3775,11 @@ function buildHollow(){
   const lab = labelSprite('Way out', '#fff4e6'); lab.position.set(HOL_EXIT.x, 2.6, HOL_EXIT.z); L.group.add(lab);
   // faint scratch marks and candles here and there
   const candleM = new THREE.MeshStandardMaterial({color:0xfff0d0, emissive:0xffa040, emissiveIntensity:1.5});
-  for(let k=0;k<7;k++){
-    const c = hcell(Math.random()*HN|0, Math.random()*HN|0);
-    const cd = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.2,6), candleM); cd.position.set(c.x+(Math.random()-0.5)*2, 0.1, c.z+(Math.random()-0.5)*2); L.group.add(cd);
-    const cl = new THREE.PointLight(0xffa040, 1.6, 5, 2); cl.position.set(cd.position.x, 0.5, cd.position.z); L.group.add(cl);
+  for(let i=0;i<HN;i++) for(let j=0;j<HN;j++){
+    if((i+j)%2) continue;
+    const c = hcell(i,j);
+    const cd = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.24,0.16), candleM); cd.position.set(c.x+(Math.random()-0.5)*1.5, HH-0.6, c.z+(Math.random()-0.5)*1.5); L.group.add(cd);
+    const cl = new THREE.PointLight(0xffb060, 6, 9, 2); cl.position.set(cd.position.x, HH-0.9, cd.position.z); L.group.add(cl);
   }
   const spot = new THREE.PointLight(0xc8d8ff, 3, 7, 2); spot.position.set(HOL_GILLA.x, HH-0.4, HOL_GILLA.z); L.group.add(spot);
   return L;
@@ -3980,7 +3981,7 @@ function hollowTick(dt, now){
     playAnim(w, 'Idle'); if(w.act.Idle) w.act.Idle.timeScale = 0.3;
     poseWeaverArms(w, 1 + 3.35*Math.min(1, el/1.5));
     hol.screamT -= dt;
-    if(hol.screamT <= 0){ hol.screamT = 1.6 + Math.random()*1.0; screamAt(w.pos, Math.max(0.8, 1.7 - d*0.05)); buzzAll(0.7, 200); }
+    if(hol.screamT <= 0){ if(roarBuf){ hol.screamT = 4.6 + Math.random()*1.2; roar4(w.pos); } else { hol.screamT = 1.6 + Math.random()*1.0; screamAt(w.pos, Math.max(0.8, 1.7 - d*0.05)); } buzzAll(0.7, 200); }
     if(d < 1.4 && !dead){
       stopRushMusic(); poseWeaverArms(w, 1); w.pos.y = 0; hol.phase = 'caught'; hol.t = now;
       killPlayer(w, '????');
@@ -4350,7 +4351,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 36;
+const GAME_VERSION = 37;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
