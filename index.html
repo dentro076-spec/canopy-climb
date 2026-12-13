@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 40</small>
+    <small style="opacity:.6">Version 41</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -1088,7 +1088,7 @@ function createRoom(){
 function sanitizeState(d){
   const num3 = a => Array.isArray(a) && a.length>=3 ? a.slice(0,3).map(v=>+v||0) : [0,0,0];
   return {rk:cleanGrant(d.rk), gr:Array.isArray(d.gr) ? d.gr.slice(0,8).map(cleanGrant).filter(Boolean) : null, id:String(d.id).slice(0,40), n:cleanNick(d.n), c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:COLORS[0],
-    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
+    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','mine5','mine6','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
 }
 function joinRoom(code){
   code = String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
@@ -3301,12 +3301,16 @@ function ecoTick(dt, now){
 
 
 // ================= inventory, levels, level doors and the deep mines =================
-Object.assign(ECO_VAL, {sun_s:567, sun_b:1015, moon_s:1900, moon_b:3059, disco_s:6000, disco_b:7690});
-Object.assign(ECO_NAME, {sun_s:'small sunstone', sun_b:'big sunstone', moon_s:'small moonstone', moon_b:'big moonstone', disco_s:'small disco stone', disco_b:'big disco stone'});
+Object.assign(ECO_VAL, {sun_s:567, sun_b:1015, moon_s:1900, moon_b:3059, disco_s:6000, disco_b:7690, cosmic_s:24000, cosmic_b:30760, cursed_s:120000, cursed_b:153800});
+Object.assign(ECO_NAME, {sun_s:'small sunstone', sun_b:'big sunstone', moon_s:'small moonstone', moon_b:'big moonstone', disco_s:'small disco stone', disco_b:'big disco stone', cosmic_s:'small cosmic stone', cosmic_b:'big cosmic stone', cursed_s:'small cursed stone', cursed_b:'big cursed stone'});
 const sunM = new THREE.MeshStandardMaterial({color:0xffb020, emissive:0xff6a00, emissiveIntensity:1.2, roughness:0.2});
 const moonM = new THREE.MeshStandardMaterial({color:0xdfe8ff, emissive:0x7a90ff, emissiveIntensity:1.0, roughness:0.1, metalness:0.3});
 const discoM = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xff00ff, emissiveIntensity:1.4, roughness:0.05, metalness:0.6});
-Object.assign(gemMats, {sun_s:sunM, sun_b:sunM, moon_s:moonM, moon_b:moonM, disco_s:discoM, disco_b:discoM});
+const cosmicM = new THREE.MeshStandardMaterial({color:0x1a1450, emissive:0x6a5cff, emissiveIntensity:1.6, roughness:0.05, metalness:0.8});
+const cursedM = new THREE.MeshStandardMaterial({color:0x120000, emissive:0xff1010, emissiveIntensity:1.5, roughness:0.3, metalness:0.4});
+Object.assign(gemMats, {sun_s:sunM, sun_b:sunM, moon_s:moonM, moon_b:moonM, disco_s:discoM, disco_b:discoM, cosmic_s:cosmicM, cosmic_b:cosmicM, cursed_s:cursedM, cursed_b:cursedM});
+const ORE_TITLE = {sun:'sunstone', moon:'moonstone', disco:'disco stone', cosmic:'cosmic stone', cursed:'cursed stone'};
+const cosmicLights = [], cursedLights = [];
 if(eco.level === undefined) eco.level = 0;
 if(!Array.isArray(eco.inv)) eco.inv = [];
 
@@ -3358,6 +3362,8 @@ const DEEP = [
   {name:'mine2', req:20, ore:'sun', fog:0x2a1505, light:0xffa040, wall:0x7a5030, title:'Sunstone mine'},
   {name:'mine3', req:50, ore:'moon', fog:0x0a1028, light:0x9fb4ff, wall:0x3a4058, title:'Moonstone mine'},
   {name:'mine4', req:120, ore:'disco', fog:0x14051f, light:0xff40ff, wall:0x2a1a3a, title:'Disco mine'},
+  {name:'mine5', req:140, ore:'cosmic', fog:0x0c0c2a, light:0x7a8cff, wall:0x3a3870, title:'Cosmic mine'},
+  {name:'mine6', req:160, ore:'cursed', fog:0x220404, light:0xff3a2a, wall:0x4a1a1a, title:'Cursed mine'},
 ];
 const DOORS = [];       // {loc, pos, to, spawn, req, label}
 const discoLights = [];
@@ -3391,6 +3397,7 @@ function placeOres(L, plan, avoid){
     }
     const gl = new THREE.PointLight(gemMats[kind].emissive.getHex(), 2, 4, 2); gl.position.y = r; g.add(gl);
     if(kind.startsWith('disco')) discoLights.push(gl);
+    if(kind.startsWith('cursed')) cursedLights.push(gl);
     const box = new THREE.Box3(new V3(p.x-r*0.8,0,p.z-r*0.8), new V3(p.x+r*0.8,r*1.2,p.z+r*0.8)); L.boxes.push(box);
     ores.push({kind, loc:L.name, g, rock, pos:p.clone(), r, hp:big?4:3, hp0:big?4:3, alive:true, box, box0:box.clone(), respawnAt:0, shake:0});
   }
@@ -3409,6 +3416,18 @@ function buildDeep(d, i){
     const l = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.26,0.18), lampM); l.position.set(x,3.2,z); L.group.add(l);
     const pl = new THREE.PointLight(d.light, 7, 13, 2); pl.position.set(x,3.0,z); L.group.add(pl);
     if(d.ore==='disco') discoLights.push(pl);
+    if(d.ore==='cosmic') cosmicLights.push(pl);
+    if(d.ore==='cursed') cursedLights.push(pl);
+  }
+  if(d.ore==='cosmic'){   // stars on the walls and ceiling
+    const n = 500, pos = new Float32Array(n*3);
+    for(let k=0;k<n;k++){ const face = Math.random(); let x, y, z;
+      if(face < 0.4){ x = Math.random()*44-22; y = 6.95; z = Math.random()*38-19; }
+      else if(face < 0.7){ x = Math.random()*44-22; y = Math.random()*6.5+0.3; z = Math.random()<0.5 ? -18.95 : 18.95; }
+      else { x = Math.random()<0.5 ? -21.95 : 21.95; y = Math.random()*6.5+0.3; z = Math.random()*38-19; }
+      pos.set([x,y,z], k*3); }
+    const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    L.group.add(new THREE.Points(gq, new THREE.PointsMaterial({color:0xffffff, size:0.07, fog:false})));
   }
   // back door (east wall) and the next door (west wall) if there is a deeper mine
   const prev = i===0 ? 'mine' : DEEP[i-1].name;
@@ -3436,7 +3455,7 @@ function goDoor(dr){
   setBlack(1); setTimeout(()=>setBlack(0), 350);
   sfx(120,0.5,0.25,'sawtooth',0.5); noiseBurst(0.5,0.15,300,0.6);
   const d = DEEP.find(x=>x.name===dr.to);
-  toast(d ? `${d.title}! Mine the ${d.ore==='sun'?'sunstone':d.ore==='moon'?'moonstone':'disco stone'}.` : 'Back in the mine.');
+  toast(d ? `${d.title}! Mine the ${ORE_TITLE[d.ore]}.` : 'Back in the mine.');
 }
 
 // ---------- inventory ----------
@@ -4196,6 +4215,8 @@ function eco2Tick(now){
     if(mode==='vr') for(const h of hands) if(h.src && flatDist(h.world, dr.pos) < 0.7 && h.world.y < 2.8) at = true;
     if(at){ goDoor(dr); break; }
   }
+  if(curLoc.name==='mine5'){ cosmicM.emissiveIntensity = 1.3 + Math.sin(now*0.003)*0.5; cosmicLights.forEach((l,i)=>l.intensity = 9 + Math.sin(now*0.002 + i)*2); }
+  if(curLoc.name==='mine6'){ const f = Math.random() < 0.04 ? 0.2 : 1; cursedM.emissiveIntensity = (1.2 + Math.sin(now*0.006)*0.6)*f; cursedLights.forEach((l,i)=>l.intensity = (8.5 + Math.sin(now*0.004 + i*1.7)*2.5)*f); }
   if(curLoc.name==='mine4' || discoM){ const hue = (now*0.0004)%1; discoM.emissive.setHSL(hue,1,0.5); if(curLoc.name==='mine4') discoLights.forEach((l,i)=>l.color.setHSL((hue+i*0.13)%1,1,0.55)); }
 }
 // ---------- per-frame game logic ----------
@@ -4543,7 +4564,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 40;
+const GAME_VERSION = 41;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
