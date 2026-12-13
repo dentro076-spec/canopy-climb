@@ -70,7 +70,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 38</small>
+    <small style="opacity:.6">Version 39</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -4002,6 +4002,46 @@ function hollowTick(dt, now){
   }
 }
 
+// ================= staff room (locked for now) =================
+const STAFF_POS = new V3(3.5, 0, 6.4);
+const staffDoor = (()=>{
+  const g = new THREE.Group(); g.position.copy(STAFF_POS); g.rotation.y = Math.atan2(-STAFF_POS.x, -STAFF_POS.z); JUNGLE.group.add(g);
+  const wallM = std({map:TEX.plank, color:0x8a7a68, roughness:0.85});
+  const W = 2.4, H = 2.5, D = 2.2;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W,H,D), wallM); body.position.set(0, H/2, -D/2); body.castShadow = body.receiveShadow = true; g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W+0.3,0.15,D+0.3), std({color:0x3a3a40, roughness:0.7})); roof.position.set(0, H+0.07, -D/2); roof.castShadow = true; g.add(roof);
+  // little door
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.85,1.75,0.06), std({color:0x4a6a8a, roughness:0.5, metalness:0.2})); door.position.set(0, 0.875, 0.03); g.add(door);
+  const fr = std({color:0xd0d0d0, metalness:0.5, roughness:0.4});
+  for(const [x,y,w,h] of [[-0.47,0.9,0.08,1.84],[0.47,0.9,0.08,1.84],[0,1.84,1.02,0.08]]){ const f = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.1), fr); f.position.set(x,y,0.04); g.add(f); }
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8), std({color:0xd8b040, metalness:0.9, roughness:0.25})); knob.position.set(0.3, 0.9, 0.1); g.add(knob);
+  // name plate on the door
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 80; const cx = cv.getContext('2d');
+  cx.fillStyle = '#f4f0e4'; cx.fillRect(0,0,256,80); cx.strokeStyle = '#333'; cx.lineWidth = 6; cx.strokeRect(3,3,250,74);
+  cx.fillStyle = '#222'; cx.font = 'bold 38px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('STAFF ROOM', 128, 42);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.76,0.24), new THREE.MeshBasicMaterial({map:tx})); plate.position.set(0, 1.45, 0.065); g.add(plate);
+  const lamp = new THREE.PointLight(0xffe0a0, 2.5, 5, 2); lamp.position.set(0, 2.1, 0.6); g.add(lamp);
+  g.updateMatrixWorld(true);
+  JUNGLE.boxes.push(new THREE.Box3().setFromObject(body));
+  const front = new V3(0, 0, 0.5).applyMatrix4(g.matrixWorld);
+  return {g, door, knob, front, rattle:0, wob:0};
+})();
+function staffTick(dt, now){
+  if(curLoc!==JUNGLE || mode==='menu' || dead) return;
+  staffDoor.wob = Math.max(0, staffDoor.wob - dt);
+  staffDoor.door.rotation.y = staffDoor.wob > 0 ? Math.sin(now*0.06)*0.02 : 0;
+  camera.getWorldPosition(head);
+  let touch = mode!=='vr' && flatDist(head, staffDoor.front) < 1.0;
+  if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(v3.set(staffDoor.front.x, 0.9, staffDoor.front.z)) < 0.45) touch = true;
+  if(touch && now > staffDoor.rattle){
+    staffDoor.rattle = now + 2200; staffDoor.wob = 0.5;
+    sfx(220,0.06,0.25,'square',0.25); setTimeout(()=>sfx(180,0.06,0.25,'square',0.25), 120); setTimeout(()=>sfx(240,0.05,0.2,'square',0.2), 260);
+    buzzAll(0.3, 80);
+    toast('Staff room · locked. It does not open… yet.');
+  }
+}
+
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
   if(curLoc===JUNGLE) drawLeaderboard();
@@ -4018,6 +4058,7 @@ function eco2Tick(now){
 function gameTick(dt, now){
   dragTick(now);
   hollowTick(dt, now);
+  staffTick(dt, now);
   jungleTick(dt, now);
   ecoTick(dt, now);
   eco2Tick(now);
@@ -4358,7 +4399,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 38;
+const GAME_VERSION = 39;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
