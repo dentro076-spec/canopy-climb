@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 41</small>
+    <small style="opacity:.6">Version 42</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -1019,19 +1019,38 @@ function myState(){
   return st;
 }
 
+let idRetry = 0;
+function tryRealCode(){
+  // a temporary code is in use: try to get the saved one back (only when not in a room)
+  const saved = LS.get('canopyMe', me);
+  if(me.code === saved.code) return;
+  if(room || joining){ setTimeout(tryRealCode, 20000); return; }
+  const test = new Peer(PFX+'p-'+saved.code, {debug:0});
+  test.on('open', ()=>{ try{ test.destroy(); }catch{}
+    setTimeout(()=>{ try{ peer.destroy(); }catch{} me = {...me, code: saved.code}; selfId = me.code; $('mycode').textContent = me.code; idRetry = 0; initPeer(); toast('Got your code back: ' + me.code); }, 1500); });
+  test.on('error', ()=>{ try{ test.destroy(); }catch{} setTimeout(tryRealCode, 20000); });
+}
 function initPeer(){
   if(!NET_OK){ netMsg('Multiplayer cannot start here. Open the game from your own web link (not the claude.ai preview).'); return; }
   peer = new Peer(PFX+'p-'+me.code, {debug:0});
-  peer.on('open', ()=>{ netMsg('Online. Friends can add you with your code.'); checkFriends(); });
+  peer.on('open', ()=>{ netMsg('Online. Friends can add you with your code.'); if(idRetry){ idRetry = 0; $('mycode').textContent = me.code; } checkFriends(); });
   peer.on('disconnected', ()=>{ netMsg('Reconnecting…'); try{ peer.reconnect(); }catch{} });
   peer.on('error', e=>{
     if(e.type==='unavailable-id'){
-      // same code already online (second tab on this device): use a temporary code for this tab
       try{ peer.destroy(); }catch{}
-      me = {...me, code: rcode(6)};
-      $('mycode').textContent = me.code + ' (this tab only)';
-      netMsg('Game was open in another tab, so this tab got a temporary code.');
-      initPeer();
+      const saved = LS.get('canopyMe', me);
+      if(me.code === saved.code && idRetry < 8){
+        // usually the old page (just before Update or reload) is still online for a few seconds: wait and take the code back
+        idRetry++; netMsg(`Getting your code ${saved.code} back… (${idRetry})`);
+        setTimeout(initPeer, 2500);
+      }else if(me.code === saved.code){
+        // really open somewhere else at the same time: this tab borrows a code, and keeps trying to get the real one
+        me = {...me, code: rcode(6)}; selfId = me.code;
+        $('mycode').textContent = me.code + ' (this tab only)';
+        netMsg('Your game is open somewhere else too, so this tab got a temporary code. Close the other one.');
+        initPeer();
+        setTimeout(tryRealCode, 20000);
+      }else initPeer();
     }
     else if(e.type==='peer-unavailable'){
       if(joining && String(e.message).includes('r-'+joining)){ roomMsg(`Could not find room ${joining}.`); joining=null; hostConn=null; renderRoom(); }
@@ -4564,7 +4583,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 41;
+const GAME_VERSION = 42;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
