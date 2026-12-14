@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 45</small>
+    <small style="opacity:.6">Version 46</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -3628,11 +3628,32 @@ function addWater(L, x0, x1, y0, y1, z0, z1, cur, flowX, flowZ){
   for(let k=0;k<34;k++) plan.push('unknown_s');
   for(let k=0;k<10;k++) plan.push('unknown_b');
   for(let k=0;k<6;k++) plan.push('gold');
-  placeOres(FALLS, plan, [], {x:CX, z:CZ, w:74, d:74, y:FY, lightEvery:7, ok:c=>Math.abs(c.x-RX) > 4.8 && !(c.x > -188 && c.z > -24 && c.z < -3)});
-  // the way back up: a rope ladder lift next to the landing lake
-  FALLS.lift = new V3(-176, FY, -2);
-  const lift = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.15,20), new THREE.MeshStandardMaterial({color:0x40e0ff, emissive:0x2090ff, emissiveIntensity:1.6})); lift.position.set(-176, FY+0.08, -2); FALLS.group.add(lift);
-  sign('Back to the top', -176, FY+2.2, -2, '#9fe0ff');
+  placeOres(FALLS, plan, [], {x:CX, z:CZ, w:74, d:74, y:FY, lightEvery:7, ok:c=>Math.abs(c.x-RX) > 4.8 && !(c.x > -188 && c.z > -24 && c.z < -3) && !(c.x > -184 && c.z > -3)});
+  // the elevator out of the Deep case
+  {
+    const LX = -178, LZ = 3.5, W = 2.6, D = 2.6, H = 3;
+    const cab = new THREE.Group(); cab.position.set(LX, FY, LZ); FALLS.group.add(cab);
+    const steel = std({color:0x8a8f98, metalness:0.8, roughness:0.35}), dark = std({color:0x2a2c32, metalness:0.6, roughness:0.5});
+    const part = (w,h,d,x,y,z,m)=>{ const mm = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); mm.position.set(x,y,z); mm.castShadow = mm.receiveShadow = true; cab.add(mm); return mm; };
+    part(W, 0.12, D, 0, 0.06, 0, dark);                 // floor
+    part(W, 0.12, D, 0, H, 0, steel);                   // roof
+    part(W, H, 0.1, 0, H/2, D/2, steel);                // back
+    part(0.1, H, D, -W/2, H/2, 0, steel); part(0.1, H, D, W/2, H/2, 0, steel);
+    part(0.35, H, 0.1, -W/2+0.17, H/2, -D/2, steel); part(0.35, H, 0.1, W/2-0.17, H/2, -D/2, steel); part(W, 0.5, 0.1, 0, H-0.25, -D/2, steel);
+    const doorM = std({color:0xb8bec8, metalness:0.9, roughness:0.2});
+    const dL = part(0.98, H-0.5, 0.06, -0.49, (H-0.5)/2, -D/2-0.06, doorM), dR = part(0.98, H-0.5, 0.06, 0.49, (H-0.5)/2, -D/2-0.06, doorM);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.03,16), new THREE.MeshStandardMaterial({color:0x40ff80, emissive:0x20c050, emissiveIntensity:2})); btn.rotation.x = Math.PI/2; btn.position.set(W/2-0.25, 1.3, -D/2+0.08); cab.add(btn);
+    const lt = new THREE.PointLight(0xfff0d0, 4, 5, 2); lt.position.set(0, H-0.4, 0); cab.add(lt);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.8,0.05,0.3), new THREE.MeshBasicMaterial({color:0xfff6e0})); bulb.position.set(0, H-0.1, 0); cab.add(bulb);
+    const sg = labelSprite('ELEVATOR ↑', '#9fe0ff'); sg.position.set(0, H+0.7, -D/2); sg.scale.multiplyScalar(1.3); cab.add(sg);
+    // colliders: back and sides stay; the doorway gets a box when the doors close
+    const box = (x0,x1,y0,y1,z0,z1)=>new THREE.Box3(new V3(LX+x0, FY+y0, LZ+z0), new V3(LX+x1, FY+y1, LZ+z1));
+    FALLS.boxes.push(box(-W/2,W/2, 0,H+0.1, D/2-0.05,D/2+0.05), box(-W/2-0.05,-W/2+0.05, 0,H, -D/2,D/2), box(W/2-0.05,W/2+0.05, 0,H, -D/2,D/2),
+                     box(-W/2,-W/2+0.35, 0,H, -D/2-0.05,-D/2+0.05), box(W/2-0.35,W/2, 0,H, -D/2-0.05,-D/2+0.05));
+    FALLS.boxes.push(box(-W/2,W/2, -0.3,0.12, -D/2,D/2));
+    for(const b of FALLS.boxes.slice(-6)) b.isElev = true;
+    FALLS.elev = {cab, dL, dR, lt, x:LX, z:LZ, w:W, d:D, h:H, y0:FY, doorBox:Object.assign(box(-W/2,W/2, 0,H, -D/2-0.1,-D/2+0.02), {isElev:true}), state:'open', t:0, open:1, hum:null};
+  }
 }
 // door from the Mine of light
 addDoor(LOCS.mine7, new V3(-21.9,0,0), 'falls', FALLS_SPAWN, 200, 'Level 200 door', 0x7fd8ff);
@@ -3701,7 +3722,50 @@ function swimFlat(dt, wx, wz){
   vel.y *= 1 - Math.min(1, 1.5*dt);
   return true;
 }
-let touchJumpHeld = false, touchDiveHeld = false; const swimLast = new V3();
+let touchJumpHeld = false, touchDiveHeld = false;
+function elevTick(dt, now){
+  const E = FALLS.elev; if(!E) return;
+  const inside = Math.abs(head.x - E.x) < E.w/2 - 0.15 && Math.abs(head.z - E.z) < E.d/2 - 0.1 && head.y > E.y0 && head.y < E.y0 + E.h + 4;
+  if(E.state==='open'){
+    E.open = Math.min(1, E.open + dt*1.2);
+    if(inside && !dead){
+      E.state = 'closing'; E.t = now; FALLS.boxes.push(E.doorBox);
+      beep(660,0.12,0.15); setTimeout(()=>beep(880,0.15,0.15),140); toast('Doors closing…');
+    }
+  }else if(E.state==='closing'){
+    E.open = Math.max(0, E.open - dt*1.1);
+    if(E.open <= 0){
+      E.state = 'ride'; E.t = now; noiseBurst(0.4, 0.15, 200, 1);
+      if(actx){ const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.value = 55; g.gain.value = 0.04;
+        const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220; o.connect(f).connect(g).connect(actx.destination); o.start(); E.hum = {o, g}; }
+      buzzAll(0.4, 300);
+    }
+  }else if(E.state==='ride'){
+    const el = (now - E.t)/1000, rise = Math.min(1, el/5), y = E.y0 + 22*rise*rise;
+    const dy = y - E.cab.position.y; E.cab.position.y = y;
+    rig.position.y += dy; vel.set(0,0,0);
+    for(const b of FALLS.boxes) if(b.isElev) { b.min.y += dy; b.max.y += dy; }
+    E.cab.position.x = E.x + (Math.random()-0.5)*0.015;
+    E.lt.intensity = 3.5 + Math.random()*1.2;
+    if(E.hum) E.hum.o.frequency.value = 55 + rise*40;
+    if(el > 4.6 && !E.faded){ E.faded = true; setBlack(1); }
+    if(el > 5.2){
+      if(E.hum){ try{ E.hum.o.stop(); }catch{} E.hum = null; }
+      for(const g of grabs) if(g.prop) g.prop.loc = 'jungle';
+      setLocation('jungle');
+      curSpawn.copy(JUNGLE_SPAWN); rig.position.set(MINE_HOLE.x+2.2, 0, MINE_HOLE.z); vel.set(0,0,0); history.length = 0; hands.forEach(h=>h.touching=false);
+      if(mode==='flat'){ yaw = -Math.PI/2; pitch = 0; }
+      setTimeout(()=>setBlack(0), 300);
+      [1047, 1319].forEach((n,i)=>setTimeout(()=>beep(n,0.35,0.2),300+i*180));
+      toast('Ding! You are outside.');
+      // reset the elevator for next time
+      for(const b of FALLS.boxes) if(b.isElev){ b.min.y -= E.cab.position.y - E.y0; b.max.y -= E.cab.position.y - E.y0; }
+      E.cab.position.set(E.x, E.y0, E.z); E.faded = false; E.state = 'open'; E.open = 0;
+      const i = FALLS.boxes.indexOf(E.doorBox); if(i >= 0) FALLS.boxes.splice(i, 1);
+    }
+  }
+  E.dL.position.x = -0.49 - E.open*0.8; E.dR.position.x = 0.49 + E.open*0.8;
+} const swimLast = new V3();
 
 // --- per-frame: water, falls, the lagging unknown stone, x5 machine, sound ---
 let uw = false, fallsSnd = null, x5Cool = 0;
@@ -3760,8 +3824,7 @@ function fallsTick(dt, now){
   // checkpoints and falling
   for(const c of (FALLS.cps||[])) if(c.box.containsPoint(head) && !curSpawn.equals(c.sp)){ curSpawn.copy(c.sp); toast(c.name + ' ✓'); beep(880,0.1,0.15); setTimeout(()=>beep(1175,0.12,0.15),90); }
   for(const k of (FALLS.kills||[])) if(k.containsPoint(head)){ toast('You fell! Back to the checkpoint.'); sfx(180,0.4,0.2,'triangle',0.4); respawn(); if(mode==='flat'){ yaw = Math.PI/2; } break; }
-  if(FALLS.lift && Math.hypot(head.x-FALLS.lift.x, head.z-FALLS.lift.z) < 0.8 && head.y < FALLS.lift.y + 2.5 && now > x5Cool){
-    x5Cool = now + 2000; rig.position.copy(FALLS_SPAWN); vel.set(0,0,0); curSpawn.copy(FALLS_SPAWN); setBlack(1); setTimeout(()=>setBlack(0), 350); toast('Back at the top.'); }
+  elevTick(dt, now);
   // x5 machine
   if(FALLS.x5orb){ FALLS.x5orb.rotation.y += dt; FALLS.x5orb.position.y = 1.6 + Math.sin(now*0.003)*0.08; }
   if(!panelKind && now > x5Cool){
@@ -4901,7 +4964,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 45;
+const GAME_VERSION = 46;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
