@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 44</small>
+    <small style="opacity:.6">Version 45</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -88,6 +88,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 #joy{position:fixed;left:28px;bottom:28px;width:140px;height:140px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;touch-action:none}
 #knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:#ffffffaa;pointer-events:none}
 #jump{position:fixed;right:28px;bottom:44px;width:100px;height:100px;border-radius:50%;background:#ffd84acc;color:#2a1830;font-size:20px;touch-action:none}
+#dive{position:fixed;right:142px;bottom:52px;width:84px;height:84px;border-radius:50%;background:#5fd0ffcc;color:#08202e;font-size:18px;touch-action:none}
 #tbtns{position:fixed;top:56px;right:10px;display:flex;flex-direction:column;gap:8px}
 #tbtns button{background:#7a3bb8;min-width:110px}
 #scare{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 20%,#a00000cc 75%);animation:pulse .5s infinite alternate}
@@ -100,7 +101,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 <div id="hud" hidden></div>
 <button id="menubtn" hidden>Menu</button>
 <div id="help" hidden>WASD move · mouse look · Space jump · click item: hold it · click to use · T put away · X drop · I inventory · E statue</div>
-<div id="touch" hidden><div id="padL" class="pad">Left hand</div><div id="padR" class="pad">Right hand</div><div id="joy"><div id="knob"></div></div><button id="jump">Jump</button></div>
+<div id="touch" hidden><div id="padL" class="pad">Left hand</div><div id="padR" class="pad">Right hand</div><div id="joy"><div id="knob"></div></div><button id="jump">Jump</button><button id="dive" hidden>Dive</button></div>
 <div id="tbtns" hidden><button id="tBag">Bag</button><button id="tStow" hidden>Put away</button><button id="tDrop" hidden>Drop</button><button id="tUse" hidden>Use statue</button><button id="tSpawn" hidden>Spawn</button><button id="tPin" hidden>Pin</button></div>
 <div id="scare" hidden></div><div id="black" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:#000;z-index:5"></div><div id="curse" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 10%,#000 70%),radial-gradient(circle,transparent 30%,#5a0000 90%)"></div><div id="cross" hidden></div><div id="toast" hidden></div>
 
@@ -780,7 +781,9 @@ joyEl.addEventListener('pointerdown', e=>{ joyId=e.pointerId; try{ joyEl.setPoin
 joyEl.addEventListener('pointermove', e=>{ if(e.pointerId===joyId) joyMove(e); });
 const joyEnd = e=>{ if(e.pointerId!==joyId) return; joyId=null; joy.x=joy.y=0; knob.style.transform=''; };
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
-$('jump').addEventListener('pointerdown', e=>{ jumpReq=true; e.preventDefault(); });
+$('jump').addEventListener('pointerdown', e=>{ jumpReq=true; touchJumpHeld = true; e.preventDefault(); });
+for(const ev of ['pointerup','pointercancel','pointerleave']){ $('jump').addEventListener(ev, ()=>{ touchJumpHeld = false; }); $('dive').addEventListener(ev, ()=>{ touchDiveHeld = false; }); }
+$('dive').addEventListener('pointerdown', e=>{ touchDiveHeld = true; e.preventDefault(); });
 $('tUse').addEventListener('click', ()=>{ if(dead) return; if(nearZipFlat()) startZip(); else openPanel('statue'); });
 function nearZipFlat(){ if(curLoc!==JUNGLE || zipRide) return false; camera.getWorldPosition(head); return head.distanceTo(ZIP_A) < 3.2; }
 $('tSpawn').addEventListener('click', ()=>panelKind==='spawn' ? closePanel() : openPanel('spawn'));
@@ -3523,62 +3526,126 @@ function addWater(L, x0, x1, y0, y1, z0, z1, cur, flowX, flowZ){
   }
   for(const x of [-13,0,13]){ const l = new THREE.PointLight(0xbfe6ff, 16, 34, 1.6); l.position.set(x, 6, 0); FALLS.group.add(l); }
   for(const [x,c] of [[25,0xffd08a],[-25,0xffd08a]]){ const l = new THREE.PointLight(c, 5, 14, 2); l.position.set(x, 2.6, 0); FALLS.group.add(l); }
-  const s1 = labelSprite('Swim across the lake', '#bfe6ff'); s1.position.set(21, 2.4, -3); s1.scale.multiplyScalar(1.4); FALLS.group.add(s1);
+  const s1 = labelSprite('Swim across', '#bfe6ff'); s1.position.set(21, 2.4, -3); s1.scale.multiplyScalar(1.4); FALLS.group.add(s1);
   const s2 = labelSprite('Deep case  ↓', '#c89bff'); s2.position.set(-28, 3.2, 0); s2.scale.multiplyScalar(1.4); FALLS.group.add(s2);
   addDoor(FALLS, new V3(29.9,0,8), 'mine7', FWD_IN, 0, 'Back', 0x9fe0ff);
 
-  // --- cave paths down (stairs) ---
-  const H = 4.6;
-  const stairs = (alongX, a0, a1, c, y0, y1, n)=>{
-    for(let i=0;i<n;i++){
-      const t0 = a0 + (a1-a0)*i/n, t1 = a0 + (a1-a0)*(i+1)/n, mid = (t0+t1)/2, len = Math.abs(t1-t0), y = y0 + (y1-y0)*(i+1)/n;
-      if(alongX){ solid(mid, y-0.5, c, len+0.02, 1, 5, wetF); solid(mid, y+H+0.5, c, len+0.02, 1, 5, rockF); }
-      else      { solid(c, y-0.5, mid, 5, 1, len+0.02, wetF); solid(c, y+H+0.5, mid, 5, 1, len+0.02, rockF); }
-    }
+  // --- the hard way down: river, waterfalls, jumps, a dive and narrow beams ---
+  const B = (x0,x1,y0,y1,z0,z1,m)=>solid((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0),m||rockF);
+  const fallPlane = (x, z, yTop, yBot, w, rotY)=>{
+    const m = new THREE.MeshBasicMaterial({map:caveFallTex, color:0xdff4ff, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthWrite:false, fog:false});
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, yTop-yBot), m); pl.position.set(x, (yTop+yBot)/2, z); pl.rotation.y = rotY||0; pl.renderOrder = 3; FALLS.group.add(pl);
   };
-  const wallY = (x0,x1,z0,z1,y0,y1)=>solid((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),y1-y0,Math.abs(z1-z0),rockF);
-  stairs(true, -30, -57.5, 0, 0, -9, 12);                         // S1 west
-  solid(-60, -9.5, 0, 5, 1, 5, wetF); solid(-60, -9+H+0.5, 0, 5, 1, 5, rockF);       // landing 1
-  stairs(false, -2.5, -30, -60, -9, -18, 12);                      // S2 north
-  solid(-60, -18.5, -32.5, 5, 1, 5, wetF); solid(-60, -18+H+0.5, -32.5, 5, 1, 5, rockF);  // landing 2
-  stairs(true, -62.5, -90, -32.5, -18, -27, 12);                   // S3 west
-  wallY(-30,-63.5, 2.5,3.5, -10,5.5);  wallY(-30,-57.5, -3.5,-2.5, -10,5.5);
-  wallY(-63.5,-62.5, 3.5,-29.5, -20,-3.5); wallY(-57.5,-56.5, -2.5,-36, -20,-3.5);
-  wallY(-63.5,-90, -30,-29, -29,-12); wallY(-56.5,-90, -36,-35, -29,-12);
-  for(const [x,y,z] of [[-44,-2,0],[-60,-6.5,0],[-60,-15.5,-32.5],[-76,-20.5,-32.5]]){
-    const lm = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.3,0.2), new THREE.MeshStandardMaterial({color:0xc89bff, emissive:0xa070ff, emissiveIntensity:2.5})); lm.position.set(x, y+1, z); FALLS.group.add(lm);
-    const l = new THREE.PointLight(0xb890ff, 6, 14, 2); l.position.set(x, y+0.8, z); FALLS.group.add(l);
-  }
+  const lamp = (x,y,z,c,i,d)=>{ const lm = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.3,0.2), new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:2.5})); lm.position.set(x,y+0.3,z); FALLS.group.add(lm); const l = new THREE.PointLight(c, i||9, d||22, 1.6); l.position.set(x,y,z); FALLS.group.add(l); };
+  const sign = (t,x,y,z,c)=>{ const s = labelSprite(t, c||'#bfe6ff'); s.position.set(x,y,z); s.scale.multiplyScalar(1.3); FALLS.group.add(s); };
+  FALLS.cps = []; FALLS.kills = [];
+  const cp = (x0,x1,y0,y1,z0,z1, sp, name)=>FALLS.cps.push({box:new THREE.Box3(new V3(x0,y0,z0), new V3(x1,y1,z1)), sp:sp, name});
+  const kill = (x0,x1,y0,y1,z0,z1)=>FALLS.kills.push(new THREE.Box3(new V3(x0,y0,z0), new V3(x1,y1,z1)));
+
+  // 1) fast river from the lake shore to the first waterfall
+  B(-50,-30, -2.5,-1.5, -2.5,2.5, wetF);
+  addWater(FALLS, -50, -30, -1.5, -0.3, -2.5, 2.5, new V3(-2.8,0,0), -0.35, 0);
+  B(-50,-30, -2.5,4.6, 2.5,3.5); B(-50,-30, -2.5,4.6, -3.5,-2.5); B(-50,-30, 4.6,5.6, -3.5,3.5);
+  sign('Fast river!', -33, 2.6, 0);
+  // waterfall 1 into the lower lake
+  fallPlane(-50.4, 0, -0.3, -8.3, 4.6, Math.PI/2);
+  B(-66,-50, -11,-10, -6,6, wetF);                                  // lake floor
+  addWater(FALLS, -62, -50, -10, -8.3, -6, 6, null, 0.01, 0);
+  B(-66,-62, -11,-8, -6,6);                                         // west shore (checkpoint 1)
+  B(-66,-50, -11,5.6, -7,-6); B(-66,-50, -11,5.6, 6,7);
+  B(-50,-49, -11,5.6, -7,-2.5); B(-50,-49, -11,5.6, 2.5,7); B(-50,-49, -11,-2.5, -2.5,2.5); B(-50,-49, 4.6,5.6, -2.5,2.5);
+  B(-67,-66, -11,5.6, -7,-3); B(-67,-66, -11,5.6, 3,7); B(-67,-66, -11,-8, -3,3); B(-67,-66, -2,5.6, -3,3);
+  B(-67,-49, 5.6,6.6, -7,7);
+  lamp(-58, 3, 0, 0xbfe6ff, 10, 24);
+  cp(-66,-62, -8.5,-5, -6,6, new V3(-64,-8,0), 'Checkpoint 1');
+  sign('Jump across!', -64, -5.6, 0, '#ffd84a');
+
+  // 2) the chasm: jump from pillar to pillar
+  B(-100,-67, -33,-32, -4,4);                                       // pit bottom (you fall back to the checkpoint)
+  B(-100,-67, -33,-1, 3,4); B(-100,-67, -33,-1, -4,-3); B(-100,-67, -2,-1, -4,4);
+  for(const [x,y,z,w] of [[-69.6,-8.0,0.0,1.6],[-73.0,-7.6,0.9,1.4],[-76.6,-8.3,-0.9,1.3],[-80.1,-7.5,0.4,1.2],[-83.6,-8.0,1.1,1.2],[-87.2,-7.3,-0.7,1.2],[-90.7,-7.9,0.5,1.3],[-94.0,-7.4,-0.4,1.4]])
+    B(x-w/2, x+w/2, -32, y, z-w/2, z+w/2, wetF);
+  B(-100,-96, -32,-7.5, -3,3);                                      // landing (checkpoint 2)
+  kill(-100,-66, -40,-14, -4,4);
+  lamp(-83, -4, 0, 0xffd08a, 10, 26);
+  cp(-100,-96, -8,-4, -3,3, new V3(-98,-7.5,0), 'Checkpoint 2');
+  sign('Jump down ↓', -98, -5.2, 0, '#bfe6ff');
+
+  // 3) waterfall 2: jump down into a deep lake, 4) dive under the wall
+  fallPlane(-103, -5.6, -1.2, -18.3, 3.2, 0);
+  B(-130,-100, -23,-22, -6,6, wetF);
+  addWater(FALLS, -126, -100, -22, -18.3, -6, 6, null, 0.008, 0.004);
+  B(-121,-120, -19.6,-1, -6,6);                                     // the wall you must dive under
+  sign('Dive under!', -117.5, -16.6, 0, '#ffd84a');
+  B(-130,-126, -23,-18, -6,6);                                      // shore (checkpoint 3)
+  B(-130,-100, -23,-1, -7,-6); B(-130,-100, -23,-1, 6,7);
+  B(-101,-100, -23,-1, -6,-3); B(-101,-100, -23,-1, 3,6); B(-101,-100, -23,-7.5, -3,3); B(-101,-100, -2,-1, -3,3);
+  B(-131,-130, -23,-1, -6,-2); B(-131,-130, -23,-1, 2,6); B(-131,-130, -23,-18, -2,2); B(-131,-130, -13,-1, -2,2);
+  B(-131,-100, -1,0, -7,7);
+  lamp(-107, -6, 0, 0xbfe6ff, 10, 24); lamp(-122, -12, 0, 0xbfe6ff, 8, 18);
+  cp(-130,-126, -18.5,-14, -6,6, new V3(-128,-18,0), 'Checkpoint 3');
+
+  // 5) narrow beams over a dark drop
+  B(-170,-131, -31,-30, -19,5);
+  B(-170,-131, -31,-8, -19,-18); B(-170,-131, -31,-8, 4,5); B(-171,-131, -8,-7, -19,5);
+  B(-131,-130, -31,-8, -18,-6); B(-131,-130, -31,-23, -6,4); B(-131,-130, -18,-8, 4,5);
+  const beam = (x0,x1,z0,z1,top)=>B(x0,x1, top-0.4,top, z0,z1, std({map:TEX.plank, color:0x7a5a3a}));
+  beam(-140,-130, -0.35,0.35, -18);                                 // beam 1
+  B(-143,-140, -18.6,-18, -1.5,1.5);
+  beam(-141.85,-141.15, -12,-1.5, -18);                             // beam 2
+  B(-143,-140, -18.6,-18, -15,-12);
+  for(const [x,y,z,w] of [[-145.6,-17.6,-13.5,1.1],[-149.2,-17.2,-13.0,1.0],[-152.6,-16.8,-14.0,1.0]]) B(x-w/2,x+w/2, y-0.6,y, z-w/2,z+w/2, wetF);
+  B(-158,-155, -17.1,-16.5, -15.5,-11.5);                           // checkpoint 4
+  beam(-168,-158, -13.85,-13.15, -16.5);                            // beam 3, long and thin
+  B(-170,-168, -17.1,-16.5, -15,-12);
+  kill(-170,-131, -40,-24, -19,5);
+  lamp(-141, -11, -6, 0xffd08a, 9, 22); lamp(-160, -11, -13, 0xffd08a, 9, 22);
+  cp(-158,-155, -17,-13, -15.5,-11.5, new V3(-156.5,-16.5,-13.5), 'Checkpoint 4');
+  sign('Do not fall!', -136, -15.6, 0, '#ffd84a');
+
+  // 6) waterfall 3: down into the Deep case
+  fallPlane(-171, -13.5, -16.5, -28.9, 3.6, Math.PI/2);
+  sign('Jump down ↓', -169, -14, -13.5, '#c89bff');
 
   // --- the Deep case: a huge mine with a river ---
-  const CX = -130, CZ = -35, FY = -28.5;
-  solid(-151, FY-1.5, CZ, 38, 3, 80, deepRock); solid(-108, FY-1.5, CZ, 36, 3, 80, deepRock);   // floor both sides of the river
-  solid(-129, -31, CZ, 6, 1, 80, wetF);                                                 // river bed (top -30.5)
-  addWater(FALLS, -132, -126, -30.5, -28.9, -75, 5, new V3(0,0,2.2), 0, -0.25);
-  for(const z of [-55,-15]) solid(-129, FY-0.15, z, 8, 0.3, 2.2, std({map:TEX.plank, color:0x6a4a30}));   // bridges
-  for(const w of [[-90.5,-89.5, -75,-35, -29,-5],[-90.5,-89.5, -30,5, -29,-5],[-90.5,-89.5, -35,-30, -22.4,-5],[-170.5,-169.5, -75,5, -29,-5],[-170,-90, -75.5,-74.5, -29,-5],[-170,-90, 4.5,5.5, -29,-5]]){ const [x0,x1,z0,z1,y0,y1] = w; solid((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),y1-y0,Math.abs(z1-z0),deepRock); }
-  solid(CX, -5.5, CZ, 82, 1, 82, deepRock);                                                // ceiling
-  for(const [x,z] of [[-150,-55],[-110,-60],[-155,-15],[-105,-8],[-147,-38],[-112,-30]]) solid(x, -17, z, 4, 23, 4, deepRock);
-  for(const [x,z] of [[-150,-25],[-110,-45],[-150,-62],[-108,-5]]){ const l = new THREE.PointLight(0xb080ff, 18, 40, 1.6); l.position.set(x, -18, z); FALLS.group.add(l); }
-  const rl = new THREE.PointLight(0x40a0ff, 6, 26, 2); rl.position.set(-129, -26, -35); FALLS.group.add(rl);
-  const s3 = labelSprite('DEEP CASE', '#c89bff'); s3.position.set(-96, -23, -32.5); s3.scale.multiplyScalar(2.2); FALLS.group.add(s3);
+  const CX = -210, CZ = -35, FY = -28.5, RX = -209;
+  B(-250,RX-3, FY-3,FY, -75,5, deepRock);                            // floor west of the river
+  B(RX+3,-186, FY-3,FY, -75,5, deepRock);                            // floor east of the river
+  B(-186,-170, FY-3,FY, -75,-22, deepRock); B(-186,-170, FY-3,FY, -5,5, deepRock);
+  B(-186,-170, FY-3,-30.5, -22,-5, wetF);                            // landing lake bed
+  addWater(FALLS, -186, -170, -30.5, -28.9, -22, -5, null, 0.01, 0.006);
+  B(RX-3,RX+3, -32,-30.5, -75,5, wetF);                              // river bed
+  addWater(FALLS, RX-3, RX+3, -30.5, -28.9, -75, 5, new V3(0,0,2.2), 0, -0.25);
+  for(const z of [-55,-15]) B(RX-4,RX+4, FY-0.3,FY, z-1.1,z+1.1, std({map:TEX.plank, color:0x6a4a30}));
+  B(-171,-170, -31,-5, -75,-16); B(-171,-170, -31,-5, -11,5); B(-171,-170, -31,-16.5, -16,-11); B(-171,-170, -12,-5, -16,-11);
+  B(-251,-250, -31,-5, -75,5); B(-250,-170, -31,-5, -76,-75); B(-250,-170, -31,-5, 5,6);
+  B(-251,-169, -5.5,-4.5, -76,6, deepRock);
+  for(const [x,z] of [[-230,-55],[-190,-60],[-235,-15],[-195,-40],[-227,-38],[-240,-65]]) B(x-2,x+2, FY,-5.5, z-2,z+2, deepRock);
+  for(const [x,z] of [[-230,-25],[-190,-45],[-230,-62],[-195,-8]]){ const l = new THREE.PointLight(0xb080ff, 18, 40, 1.6); l.position.set(x, -18, z); FALLS.group.add(l); }
+  const rl = new THREE.PointLight(0x40a0ff, 8, 30, 2); rl.position.set(RX, -26, -35); FALLS.group.add(rl);
+  sign('DEEP CASE', -180, -22, -26, '#c89bff');
   const plan = [];
   for(let k=0;k<34;k++) plan.push('unknown_s');
   for(let k=0;k<10;k++) plan.push('unknown_b');
   for(let k=0;k<6;k++) plan.push('gold');
-  placeOres(FALLS, plan, [], {x:CX, z:CZ, w:74, d:74, y:FY, lightEvery:7, ok:c=>Math.abs(c.x+129) > 4.8 && Math.hypot(c.x+92, c.z+32.5) > 7});
+  placeOres(FALLS, plan, [], {x:CX, z:CZ, w:74, d:74, y:FY, lightEvery:7, ok:c=>Math.abs(c.x-RX) > 4.8 && !(c.x > -188 && c.z > -24 && c.z < -3)});
+  // the way back up: a rope ladder lift next to the landing lake
+  FALLS.lift = new V3(-176, FY, -2);
+  const lift = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.15,20), new THREE.MeshStandardMaterial({color:0x40e0ff, emissive:0x2090ff, emissiveIntensity:1.6})); lift.position.set(-176, FY+0.08, -2); FALLS.group.add(lift);
+  sign('Back to the top', -176, FY+2.2, -2, '#9fe0ff');
 }
 // door from the Mine of light
 addDoor(LOCS.mine7, new V3(-21.9,0,0), 'falls', FALLS_SPAWN, 200, 'Level 200 door', 0x7fd8ff);
 
 // --- x5 bolts machine on the shore ---
-const X5_POS = new V3(23.5, 0, -8);
+const X5_POS = new V3(22.3, 0, -4.2);
 {
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.1,0.9), std({color:0x2a2a34, metalness:0.7, roughness:0.3})); base.position.set(X5_POS.x, 0.55, X5_POS.z); FALLS.group.add(base);
-  FALLS.boxes.push(new THREE.Box3().setFromCenterAndSize(new V3(X5_POS.x,0.55,X5_POS.z), new V3(0.9,1.1,0.9)));
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28,1), new THREE.MeshStandardMaterial({color:0xffe070, emissive:0xffb020, emissiveIntensity:2.2, metalness:0.6, roughness:0.2})); orb.position.set(X5_POS.x, 1.45, X5_POS.z); FALLS.group.add(orb);
-  const lab = labelSprite('x5 BOLTS · 5 000 000', '#ffd84a'); lab.position.set(X5_POS.x, 2.15, X5_POS.z); lab.scale.multiplyScalar(1.2); FALLS.group.add(lab);
-  const l = new THREE.PointLight(0xffc040, 3, 6, 2); l.position.set(X5_POS.x, 1.6, X5_POS.z); FALLS.group.add(l);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1), std({color:0x3a2a10, metalness:0.8, roughness:0.25})); base.position.set(X5_POS.x, 0.55, X5_POS.z); FALLS.group.add(base);
+  FALLS.boxes.push(new THREE.Box3().setFromCenterAndSize(new V3(X5_POS.x,0.55,X5_POS.z), new V3(1.1,1.1,1.1)));
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42,1), new THREE.MeshStandardMaterial({color:0xffe070, emissive:0xffb020, emissiveIntensity:2.2, metalness:0.6, roughness:0.2})); orb.position.set(X5_POS.x, 1.6, X5_POS.z); FALLS.group.add(orb);
+  const lab = labelSprite('x5 BOLTS', '#ffd84a'); lab.position.set(X5_POS.x, 2.75, X5_POS.z); lab.scale.multiplyScalar(1.8); FALLS.group.add(lab);
+  const lab2 = labelSprite('5 000 000', '#ffffff'); lab2.position.set(X5_POS.x, 2.2, X5_POS.z); lab2.scale.multiplyScalar(1.3); FALLS.group.add(lab2);
+  const l = new THREE.PointLight(0xffc040, 8, 10, 2); l.position.set(X5_POS.x, 1.6, X5_POS.z); FALLS.group.add(l);
   FALLS.x5orb = orb;
 }
 function x5Panel(){
@@ -3598,20 +3665,22 @@ function waterAt(p){
   for(const w of W){ const b = w.box; if(p.x>b.min.x && p.x<b.max.x && p.z>b.min.z && p.z<b.max.z && p.y>b.min.y-0.3 && p.y<b.max.y) return w; }
   return null;
 }
+let swimIn = false;
 function swimCommon(dt, w, bodyY){
   const depth = w.box.max.y - bodyY;              // >0: body is under the surface
+  if(!swimIn){ swimIn = true; const hit = Math.abs(vel.y); vel.x *= 0.35; vel.z *= 0.35; vel.y *= 0.35; if(hit > 3) noiseBurst(0.6, Math.min(0.3, hit*0.03), 700, 0.7); }
   vel.y -= GRAV*dt*0.12;
-  if(depth > 0) vel.y += Math.min(depth, 1.2)*7*dt;
+  if(depth > 0) vel.y += Math.min(depth, 1.2)*5*dt;
   if(w.cur) vel.addScaledVector(w.cur, dt*1.3);
   for(const f of (curLoc.falls||[])) if(f.zone.containsPoint(head)){ vel.y -= 6*dt; vel.z -= f.zs*2.5*dt; }
 }
 function swimVR(dt){
   camera.getWorldPosition(head);
-  const w = waterAt(v3.set(head.x, head.y-0.35, head.z)); if(!w) return false;
+  const w = waterAt(v3.set(head.x, head.y-0.35, head.z)); if(!w){ swimIn = false; return false; }
   swimCommon(dt, w, head.y-0.35);
   for(const h of hands) if(h.src && h.swPrev && waterAt(h.world)===w){
     hv.copy(h.world).sub(h.swPrev).divideScalar(Math.max(dt, 0.005));
-    if(hv.length() > 0.5) vel.addScaledVector(hv, -2.4*dt);
+    if(hv.length() > 0.5) vel.addScaledVector(hv, -3.5*dt);
   }
   vel.multiplyScalar(1 - Math.min(1, 1.6*dt));
   if(vel.length() > 5) vel.setLength(5);
@@ -3619,19 +3688,20 @@ function swimVR(dt){
   return true;
 }
 function swimFlat(dt, wx, wz){
-  const w = waterAt(v3.set(head.x, head.y-0.5, head.z)); if(!w) return false;
+  const w = waterAt(v3.set(head.x, head.y-0.5, head.z)); if(!w){ swimIn = false; return false; }
   const k = Math.min(1, 2.5*dt); vel.x += (wx*0.55 - vel.x)*k; vel.z += (wz*0.55 - vel.z)*k;
   swimCommon(dt, w, head.y-0.5);
   if(keys.Space || touchJumpHeld) vel.y += 9*dt;
-  if(keys.KeyC || keys.ControlLeft) vel.y -= 7*dt;
+  if(keys.KeyC || keys.ControlLeft || touchDiveHeld) vel.y -= 14*dt;
   if(jumpReq && head.y - w.box.max.y > -0.2) vel.y = 6.5;    // jump out of the water at the surface
   const moving = Math.hypot(wx, wz) > 0.1;
-  if(moving && Math.hypot(rig.position.x - swimLast.x, rig.position.z - swimLast.z) < 0.01 && head.y - w.box.max.y > -0.5) vel.y = Math.max(vel.y, 6.5);   // swam into the shore: climb out
+  const diving = keys.KeyC || keys.ControlLeft || touchDiveHeld;
+  if(moving && !diving && Math.hypot(rig.position.x - swimLast.x, rig.position.z - swimLast.z) < 0.01 && head.y - w.box.max.y > -0.5) vel.y = Math.max(vel.y, 6.5);   // swam into the shore: climb out
   swimLast.copy(rig.position);
   vel.y *= 1 - Math.min(1, 1.5*dt);
   return true;
 }
-let touchJumpHeld = false; const swimLast = new V3();
+let touchJumpHeld = false, touchDiveHeld = false; const swimLast = new V3();
 
 // --- per-frame: water, falls, the lagging unknown stone, x5 machine, sound ---
 let uw = false, fallsSnd = null, x5Cool = 0;
@@ -3658,7 +3728,7 @@ function fallsTick(dt, now){
       fallsSnd.f.frequency.value = uw ? 350 : 900;
     }
   }
-  if(!inF){ if(uw){ uw = false; } return; }
+  if(!inF){ if(uw){ uw = false; } if(!$('dive').hidden) $('dive').hidden = true; return; }
   caveFallTex.offset.y += dt*1.6;
   for(const fl of FALLS.falls){ const s = 1 + Math.sin(now*0.006 + fl.x)*0.08; fl.foam.scale.set(s,s,s); }
   camera.getWorldPosition(head);
@@ -3686,11 +3756,17 @@ function fallsTick(dt, now){
       }
     }
   }
+  { const wv = isTouch && mode==='flat' && !!waterAt(v3.set(head.x, head.y-0.5, head.z)); if($('dive').hidden === wv) $('dive').hidden = !wv; if(!wv) touchDiveHeld = false; }
+  // checkpoints and falling
+  for(const c of (FALLS.cps||[])) if(c.box.containsPoint(head) && !curSpawn.equals(c.sp)){ curSpawn.copy(c.sp); toast(c.name + ' ✓'); beep(880,0.1,0.15); setTimeout(()=>beep(1175,0.12,0.15),90); }
+  for(const k of (FALLS.kills||[])) if(k.containsPoint(head)){ toast('You fell! Back to the checkpoint.'); sfx(180,0.4,0.2,'triangle',0.4); respawn(); if(mode==='flat'){ yaw = Math.PI/2; } break; }
+  if(FALLS.lift && Math.hypot(head.x-FALLS.lift.x, head.z-FALLS.lift.z) < 0.8 && head.y < FALLS.lift.y + 2.5 && now > x5Cool){
+    x5Cool = now + 2000; rig.position.copy(FALLS_SPAWN); vel.set(0,0,0); curSpawn.copy(FALLS_SPAWN); setBlack(1); setTimeout(()=>setBlack(0), 350); toast('Back at the top.'); }
   // x5 machine
-  if(FALLS.x5orb){ FALLS.x5orb.rotation.y += dt; FALLS.x5orb.position.y = 1.45 + Math.sin(now*0.003)*0.06; }
+  if(FALLS.x5orb){ FALLS.x5orb.rotation.y += dt; FALLS.x5orb.position.y = 1.6 + Math.sin(now*0.003)*0.08; }
   if(!panelKind && now > x5Cool){
-    let near = mode!=='vr' && Math.hypot(head.x-X5_POS.x, head.z-X5_POS.z) < 1.5 && head.y > -1;
-    if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(FALLS.x5orb.position) < 0.45) near = true;
+    let near = mode!=="vr" && Math.hypot(head.x-X5_POS.x, head.z-X5_POS.z) < 2.0 && head.y > -1;
+    if(mode==='vr') for(const h of hands) if(h.src && h.world.distanceTo(FALLS.x5orb.position) < 0.6) near = true;
     if(near){ x5Cool = now + 3000; openPanel('x5'); }
   }
 }
@@ -4825,7 +4901,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 44;
+const GAME_VERSION = 45;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
