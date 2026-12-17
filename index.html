@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 46</small>
+    <small style="opacity:.6">Version 47</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -2209,9 +2209,10 @@ function setLocation(name){
   scene.environment = inside ? null : envTex;
   flashlight.visible = inside;
   boardMesh.visible = !inside && gameMode==='hub';
+  if(typeof mineCurseOnLoc==='function') mineCurseOnLoc(name);
 }
 function startMode(m){
-  stopHollow();
+  stopHollow(); if(typeof endMineCurse==='function') endMineCurse();
   stopWeaver(); wevDone = false;
   stopCurse(); cursedSpot = null; if(redStay){ setRedWorld(false); redStay = false; }
   closePanel(); clearMonsters(); clearDolls();
@@ -4598,6 +4599,117 @@ function rolesPanel(){
       .concat([{label:'Back', act:()=>openPanel('staff')}])};
 }
 
+// ================= the mine curse: 4% chance when you go into a mine =================
+var mc = null, mcNoRoll = false;
+function isMineLoc(n){ return n.startsWith('mine') || n==='falls'; }
+function setBlur(on){ renderer.domElement.style.filter = on && mode==='flat' ? 'blur(0.8px) saturate(1.3)' : ''; }
+function stopMcMusic(){
+  if(!mc || !mc.snd) return;
+  const s = mc.snd; mc.snd = null;
+  try{ s.g.gain.setTargetAtTime(0, actx.currentTime, 0.25); setTimeout(()=>{ try{ s.src.stop(); }catch{} }, 1200); }catch{}
+}
+function mcMusic(){
+  stopMcMusic();
+  if(!actx || !curseBuf) return 25;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.3;   // a bit blurry
+  const lim = actx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 12;
+  const g = actx.createGain(); g.gain.value = 0.75;
+  const src = actx.createBufferSource(); src.buffer = curseBuf; src.playbackRate.value = 0.99;
+  src.connect(lp).connect(lim).connect(g).connect(actx.destination); src.start();
+  mc.snd = {src, g};
+  return curseBuf.duration / 0.99;
+}
+function mcRed(on){
+  if(on){ const keep = redSave.hemi ? {hemi:redSave.hemi, ground:redSave.ground, sun:redSave.sun} : null; redSave.hemi = null; setRedWorld(true); if(keep) Object.assign(redSave, keep); setBlur(true); $('curse').style.opacity = mode==='flat' ? 0.3 : 0; }
+  else { if(redSave.hemi) setRedWorld(false); setBlur(false); $('curse').style.opacity = 0; mcNoRoll = true; setLocation(curLoc.name); mcNoRoll = false; }
+}
+function endMineCurse(msg){
+  if(!mc) return;
+  stopMcMusic();
+  if(mc.m){ const i = monsters.indexOf(mc.m); if(i >= 0) monsters.splice(i,1); scene.remove(mc.m.root); if(mc.m.eyes) scene.remove(mc.m.eyes); }
+  const wasRed = mc.phase !== 'wait0';
+  mc = null;
+  if(wasRed) mcRed(false);
+  if(msg) toast(msg);
+}
+function mineCurseOnLoc(name){
+  if(mc){
+    if(mc.phase==='wait0'){ if(!isMineLoc(name)) mc = null; return; }
+    if(name==='jungle' && mc.phase==='music'){ endMineCurse('You got out in time…'); return; }
+    mcRed(true);                                   // the new place goes red too
+    return;
+  }
+  if(!mcNoRoll && isMineLoc(name) && !dead && mode!=='menu' && Math.random() < 0.04) mc = {phase:'wait0', t:performance.now() + 2500 + Math.random()*4000};
+}
+function mcMonster(pos){
+  const m = spawnMonster(pos, {});
+  if(!m) return null;
+  m.root.traverse(o=>{ if(o.isMesh) o.material = new THREE.MeshStandardMaterial({map:o.material.map, color:0xff2a1a, roughness:0.7, emissive:0x3a0000, emissiveIntensity:0.7}); });
+  m.state = 'hover';
+  if(m.act.Run){ m.act.Run.play(); m.act.Run.timeScale = 1.4; }
+  const mk = (sRe, eRe)=>{ const sb = findBone(m.root, sRe), eb = findBone(m.root, eRe); if(!sb || !eb) return null;
+    const ax = childToward(sb, eb).position.clone().normalize(); ax.set(Math.abs(ax.x), Math.abs(ax.y), Math.abs(ax.z));
+    return {s:sb, e:eb, s0:sb.scale.clone(), e0:eb.scale.clone(), axis:ax}; };
+  m.limbs = [mk(/^upperarm_L/, /^hand_L/), mk(/^upperarm_R/, /^hand_R/)].filter(Boolean);
+  m.onPose = ()=>{
+    m.root.updateMatrixWorld(true); camera.getWorldPosition(head);
+    m.limbs.forEach((l,i)=>{
+      l.s.scale.copy(l.s0); l.e.scale.copy(l.e0); l.s.updateMatrixWorld(true);
+      const S = l.s.getWorldPosition(new V3()), N = l.e.getWorldPosition(new V3()), L0 = S.distanceTo(N);
+      const dir = head.clone().sub(S).normalize(); dir.add(new V3(-dir.z, 0, dir.x).multiplyScalar(i ? 0.45 : -0.45)).add(new V3(0,0.12,0)).normalize();
+      stretchTo(l, S.addScaledVector(dir, L0*4.35));
+    });
+  };
+  return m;
+}
+function mineCurseTick(dt, now){
+  if(!mc) return;
+  if(mode==='menu' || dead){ endMineCurse(); return; }
+  if(mc.phase==='wait0'){
+    if(now < mc.t) return;
+    mc.phase = 'music'; mc.t = now; mc.len = mcMusic(); mcRed(true);
+    toast('????'); buzzAll(0.6, 300); sfx(45, 1.2, 0.4, 'sine', 0.5);
+    return;
+  }
+  if(mc.phase==='music'){
+    if(now - mc.t > mc.len*1000){ stopMcMusic(); mc.phase = 'waiting'; toast('The music stopped… something is waiting outside.'); sfx(60, 1.5, 0.35, 'sine', 0.7); }
+    return;
+  }
+  if(mc.phase==='waiting'){
+    if(curLoc!==JUNGLE) return;
+    // he is right next to the way out of the mine
+    camera.getWorldPosition(head);
+    const p = new V3(MINE_HOLE.x + 2.2, 0.4, MINE_HOLE.z + 3.2);
+    mc.m = mcMonster(p);
+    if(!mc.m){ endMineCurse(); return; }
+    mc.phase = 'chase'; mc.t = now; mc.len = mcMusic(); mc.screamT = 0.3;
+    toast('RUN!'); buzzAll(1, 400);
+    return;
+  }
+  if(mc.phase==='chase'){
+    const m = mc.m; camera.getWorldPosition(head);
+    const el = (now - mc.t)/1000;
+    if(el > 1.2){                                    // a moment of staring, then he runs
+      const dx = head.x - m.pos.x, dz = head.z - m.pos.z, d = Math.hypot(dx, dz) || 1;
+      const spd = 5.3 + Math.min(1.5, el*0.03);
+      m.pos.x += dx/d * spd*dt; m.pos.z += dz/d * spd*dt;
+      m.pos.y += (0.4 + Math.sin(now*0.004)*0.1 - m.pos.y) * Math.min(1, dt*4);
+      if(d < 1.45 && curLoc===JUNGLE){
+        stopMcMusic();
+        for(const l of m.limbs){ l.s.scale.copy(l.s0); l.e.scale.copy(l.e0); } m.onPose = null; m.state = 'wander';
+        const keep = m; mc.m = null; mc.phase = 'done';
+        killPlayer(keep, '????');
+        setTimeout(()=>{ const i = monsters.indexOf(keep); if(i >= 0) monsters.splice(i,1); scene.remove(keep.root); if(keep.eyes) scene.remove(keep.eyes); }, 2600);
+        return;
+      }
+      mc.screamT -= dt;
+      if(mc.screamT <= 0){ mc.screamT = 2 + Math.random()*1.5; if(roarBuf) roar4(m.pos); else screamAt(m.pos, Math.max(0.6, 1.5 - d*0.05)); }
+    }
+    m.yaw = Math.atan2(head.x - m.pos.x, head.z - m.pos.z); m.root.rotation.y = m.yaw; m.root.position.copy(m.pos);
+    if(el > mc.len){ endMineCurse('It is gone. You survived.'); addBolts(100, 'survived'); }
+  }
+}
+
 initRoles();
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
@@ -4624,6 +4736,7 @@ function gameTick(dt, now){
   hollowTick(dt, now);
   staffTick(dt, now);
   fallsTick(dt, now);
+  mineCurseTick(dt, now);
   jungleTick(dt, now);
   ecoTick(dt, now);
   eco2Tick(now);
@@ -4964,7 +5077,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 46;
+const GAME_VERSION = 47;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
