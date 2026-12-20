@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 48</small>
+    <small style="opacity:.6">Version 49</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -105,7 +105,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 <div id="help" hidden>WASD move · mouse look · Space jump · click item: hold it · click to use · T put away · X drop · I inventory · E statue</div>
 <div id="touch" hidden><div id="padL" class="pad">Left hand</div><div id="padR" class="pad">Right hand</div><div id="joy"><div id="knob"></div></div><button id="jump">Jump</button><button id="dive" hidden>Dive</button><button id="talk" hidden>🎤 Talk</button></div>
 <div id="tbtns" hidden><button id="tBag">Bag</button><button id="tStow" hidden>Put away</button><button id="tDrop" hidden>Drop</button><button id="tUse" hidden>Use statue</button><button id="tSpawn" hidden>Spawn</button><button id="tPin" hidden>Pin</button></div>
-<div id="scare" hidden></div><div id="black" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:#000;z-index:5"></div><div id="curse" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 10%,#000 70%),radial-gradient(circle,transparent 30%,#5a0000 90%)"></div><div id="cross" hidden></div><div id="toast" hidden></div>
+<div id="scare" hidden></div><div id="subs" style="position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#000c;color:#fff;font:bold 22px sans-serif;padding:8px 18px;border-radius:6px;pointer-events:none;opacity:0;z-index:9;white-space:pre"></div><div id="black" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:#000;z-index:5"></div><div id="curse" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 10%,#000 70%),radial-gradient(circle,transparent 30%,#5a0000 90%)"></div><div id="cross" hidden></div><div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -1788,14 +1788,14 @@ function updateMonster(m, dt){
 }
 const scareSphere = new THREE.Mesh(new THREE.SphereGeometry(0.3,16,12), new THREE.MeshBasicMaterial({color:0xaa0000, transparent:true, opacity:0.55, side:THREE.BackSide, depthTest:false, fog:false}));
 scareSphere.renderOrder = 40; scareSphere.visible = false; camera.add(scareSphere);
-function killPlayer(m, reason){
+function killPlayer(m, reason, quiet){
   if(dead) return;
   dead = true; m.state = 'kill';
   camera.getWorldPosition(head);
   { const dx = m.pos.x-head.x, dz = m.pos.z-head.z, d = Math.hypot(dx,dz)||1; if(d < 1.7){ m.pos.x = head.x + dx/d*1.7; m.pos.z = head.z + dz/d*1.7; } }
   m.yaw = Math.atan2(head.x-m.pos.x, head.z-m.pos.z); m.root.rotation.y = m.yaw;
   playAnim(m, 'Kill', 0.1);
-  scream(); buzzAll(1, 800);
+  if(!quiet) scream(); buzzAll(1, 800);
   if(mode==='flat'){ yaw = Math.atan2(-(m.pos.x-head.x), -(m.pos.z-head.z)); pitch = 0.12; }
   $('scare').hidden = false; scareSphere.visible = true;
   releaseAllGrabs();
@@ -4696,6 +4696,44 @@ function rolesPanel(){
       .concat([{label:'Back', act:()=>openPanel('staff')}])};
 }
 
+// lagging subtitles (screen: text at the bottom, VR: a panel under your view)
+const subsCv = document.createElement('canvas'); subsCv.width = 1024; subsCv.height = 128;
+const subsTex = new THREE.CanvasTexture(subsCv); subsTex.colorSpace = THREE.SRGBColorSpace;
+const subsMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.125), new THREE.MeshBasicMaterial({map:subsTex, transparent:true, depthTest:false, fog:false}));
+subsMesh.position.set(0, -0.28, -1.1); subsMesh.renderOrder = 60; subsMesh.visible = false; camera.add(subsMesh);
+function showSubs(t){
+  const el = $('subs');
+  el.textContent = t; el.style.opacity = t ? 1 : 0;
+  const x = subsCv.getContext('2d'); x.clearRect(0,0,1024,128);
+  if(t){ x.font = 'bold 54px sans-serif'; const w = Math.min(1000, x.measureText(t).width + 50); x.fillStyle = 'rgba(0,0,0,0.75)'; x.fillRect(512-w/2, 22, w, 84);
+    x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 66); }
+  subsTex.needsUpdate = true; subsMesh.visible = !!t && mode==='vr';
+}
+function lagSubs(text, total){
+  // types the words out with stutters, repeats and freezes so it looks laggy
+  const steps = []; let cur = '', t = 0;
+  for(let i=0;i<text.length;i++){
+    cur += text[i]; t += 40 + Math.random()*120; steps.push([t, cur]);
+    if(Math.random() < 0.16 && i > 1){
+      const back = cur.slice(0, -(1 + (Math.random()*3|0)));
+      t += 90; steps.push([t, back + '█']); t += 160; steps.push([t, back]);
+      t += 120; steps.push([t, cur]);
+    }
+    if(Math.random() < 0.08){ t += 350 + Math.random()*350; steps.push([t, cur + ' ▌']); t += 60; steps.push([t, cur]); }
+  }
+  const k = total / Math.max(t, 1);
+  return steps.map(([tt, s])=>setTimeout(()=>showSubs(s), tt*Math.min(1, k)));
+}
+function ghostSpeak(){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const say = (txt, delay, rate, pitch)=>setTimeout(()=>{ const u = new SpeechSynthesisUtterance(txt); u.rate = rate; u.pitch = pitch; u.volume = 0.9; speechSynthesis.speak(u); }, delay);
+    say('Hello?', 0, 0.6, 0.05);
+    say('Anybody there?', 1100, 0.55, 0.1);
+  }catch{}
+}
+
 // ================= the mine curse: 4% chance when you go into a mine =================
 var mc = null, mcNoRoll = false;
 function isMineLoc(n){ return n.startsWith('mine') || n==='falls'; }
@@ -4724,14 +4762,15 @@ function endMineCurse(msg){
   if(!mc) return;
   stopMcMusic();
   if(mc.m){ const i = monsters.indexOf(mc.m); if(i >= 0) monsters.splice(i,1); scene.remove(mc.m.root); if(mc.m.eyes) scene.remove(mc.m.eyes); }
-  const wasRed = mc.phase !== 'wait0';
+  (mc.subT||[]).forEach(clearTimeout); showSubs(''); try{ speechSynthesis.cancel(); }catch{}
+  const wasRed = mc.phase !== 'wait0' && mc.phase !== 'hello';
   mc = null;
   if(wasRed) mcRed(false);
   if(msg) toast(msg);
 }
 function mineCurseOnLoc(name){
   if(mc){
-    if(mc.phase==='wait0'){ if(!isMineLoc(name)) mc = null; return; }
+    if(mc.phase==='wait0' || mc.phase==='hello'){ if(!isMineLoc(name)){ (mc.subT||[]).forEach(clearTimeout); showSubs(''); try{ speechSynthesis.cancel(); }catch{} mc = null; } return; }
     if(name==='jungle' && mc.phase==='music'){ endMineCurse('You got out in time…'); return; }
     mcRed(true);                                   // the new place goes red too
     return;
@@ -4761,11 +4800,19 @@ function mcMonster(pos){
 }
 function mineCurseTick(dt, now){
   if(!mc) return;
+  if(mc.phase==='done'){ if(!dead || mode==='menu') endMineCurse(); return; }
   if(mode==='menu' || dead){ endMineCurse(); return; }
   if(mc.phase==='wait0'){
     if(now < mc.t) return;
+    mc.phase = 'hello'; mc.t = now;
+    ghostSpeak(); mc.subT = lagSubs('Hello?   …anybody there?', 2100);
+    return;
+  }
+  if(mc.phase==='hello'){
+    if(now - mc.t < 3000) return;
+    (mc.subT||[]).forEach(clearTimeout); showSubs('');
     mc.phase = 'music'; mc.t = now; mc.len = mcMusic(); mcRed(true);
-    toast('????'); buzzAll(0.6, 300); sfx(45, 1.2, 0.4, 'sine', 0.5);
+    buzzAll(0.6, 300);
     return;
   }
   if(mc.phase==='music'){
@@ -4792,15 +4839,12 @@ function mineCurseTick(dt, now){
       m.pos.x += dx/d * spd*dt; m.pos.z += dz/d * spd*dt;
       m.pos.y += (0.4 + Math.sin(now*0.004)*0.1 - m.pos.y) * Math.min(1, dt*4);
       if(d < 1.45 && curLoc===JUNGLE){
-        stopMcMusic();
         for(const l of m.limbs){ l.s.scale.copy(l.s0); l.e.scale.copy(l.e0); } m.onPose = null; m.state = 'wander';
         const keep = m; mc.m = null; mc.phase = 'done';
-        killPlayer(keep, '????');
+        killPlayer(keep, '????', true);            // no scream: only the music
         setTimeout(()=>{ const i = monsters.indexOf(keep); if(i >= 0) monsters.splice(i,1); scene.remove(keep.root); if(keep.eyes) scene.remove(keep.eyes); }, 2600);
         return;
       }
-      mc.screamT -= dt;
-      if(mc.screamT <= 0){ mc.screamT = 2 + Math.random()*1.5; if(roarBuf) roar4(m.pos); else screamAt(m.pos, Math.max(0.6, 1.5 - d*0.05)); }
     }
     m.yaw = Math.atan2(head.x - m.pos.x, head.z - m.pos.z); m.root.rotation.y = m.yaw; m.root.position.copy(m.pos);
     if(el > mc.len){ endMineCurse('It is gone. You survived.'); addBolts(100, 'survived'); }
@@ -5177,7 +5221,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 48;
+const GAME_VERSION = 49;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
