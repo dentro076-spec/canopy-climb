@@ -18,3 +18,4 @@ Move with long ape arms, climb trees, bounce on mushrooms, collect fruit, mine g
 - Weaver: [Monster_ Weaver Gilla](https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b) by Gilla AssetRipper, CC BY 4.0. Textures compressed.
 - Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.
 - Built with [three.js](https://threejs.org/) and [PeerJS](https://peerjs.com/).
+- Mine ghost voice ("Hello? Anybody there?"): made by the game's creator
