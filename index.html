@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 51</small>
+    <small style="opacity:.6">Version 52</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -113,6 +113,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -614,7 +615,7 @@ function vrStep(dt, now){
     history.length=0;
   }else if(!touchedNow){ history.length=0; }
 
-  if(rig.position.y < (curLoc.minY ?? -15)) respawn();
+  if(rig.position.y < (curLoc.minY ?? -15)) fellUnderMap();
 
   for(const h of hands){
     const gp = h.src?.gamepad;
@@ -662,7 +663,7 @@ function flatStep(dt, now){
       rig.rotation.set(0,yaw,0); camera.rotation.set(pitch,0,0);
       rig.updateMatrixWorld(true); camera.getWorldPosition(head);
       bodyCollide(dt);
-      if(rig.position.y < (curLoc.minY ?? -15)) respawn();
+      if(rig.position.y < (curLoc.minY ?? -15)) fellUnderMap();
       collectNear(head, 2.2, now, null); tmp.set(head.x, head.y-0.9, head.z); collectNear(tmp, 2.2, now, null);
       return;
     }
@@ -703,7 +704,7 @@ function flatStep(dt, now){
   tmp.set(head.x, rig.position.y+0.7, head.z);
   if(pushOut(tmp, 0.3, push)){ push.y=0; rig.position.add(push); rig.updateMatrixWorld(true); camera.getWorldPosition(head); }
   flatGrounded = bodyCollide(dt);
-  if(rig.position.y < (curLoc.minY ?? -15)) respawn();
+  if(rig.position.y < (curLoc.minY ?? -15)) fellUnderMap();
   collectNear(head, 2.2, now, null);
   tmp.set(head.x, head.y-0.9, head.z); collectNear(tmp, 2.2, now, null);
 }
@@ -1118,7 +1119,7 @@ function createRoom(){
 function sanitizeState(d){
   const num3 = a => Array.isArray(a) && a.length>=3 ? a.slice(0,3).map(v=>+v||0) : [0,0,0];
   return {tk: d.tk ? 1 : 0, rk:cleanGrant(d.rk), gr:Array.isArray(d.gr) ? d.gr.slice(0,8).map(cleanGrant).filter(Boolean) : null, id:String(d.id).slice(0,40), n:cleanNick(d.n), c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:COLORS[0],
-    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','mine5','mine6','mine7','falls','hollow'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
+    h: Array.isArray(d.h) ? [...num3(d.h), +d.h[3]||0] : [0,1.5,0,0], l:num3(d.l), r:num3(d.r), L: ['school','void','mine','mine2','mine3','mine4','mine5','mine6','mine7','falls','hollow','rooms'].includes(d.L) ? d.L : 'jungle', lv: Math.max(0, Math.min(9999, +d.lv||0)), fc: typeof d.fc==='string' ? d.fc.slice(0,8) : String(d.id||'').slice(0,8), pp: d.pp && typeof d.pp.v==='string' && typeof d.pp.at==='number' ? {v:String(d.pp.v).slice(0,40), s:d.pp.s?1:0, at:d.pp.at} : null, fx: d.fx && typeof d.fx.v==='string' && typeof d.fx.at==='number' ? {v:String(d.fx.v).slice(0,40), s:d.fx.s?1:0, at:d.fx.at} : null, m: d.m?1:0, dr: d.dr && typeof d.dr.v==='string' && Array.isArray(d.dr.p) ? {v:String(d.dr.v).slice(0,40), p:d.dr.p.slice(0,3).map(v=>+v||0)} : null, at:performance.now()};
 }
 function joinRoom(code){
   code = String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
@@ -2211,11 +2212,11 @@ camera.add(flashlight); camera.add(flashlight.target); flashlight.target.positio
 function setLocation(name){
   for(const k in LOCS) LOCS[k].group.visible = k===name;
   curLoc = LOCS[name]; boxes = curLoc.boxes;
-  const inside = name!=='jungle', isHollow = name==='hollow', isVoid = name==='void', isMine = name.startsWith('mine') || isHollow, isFalls = name==='falls';
+  const inside = name!=='jungle', isHollow = name==='hollow', isVoid = name==='void', isMine = name.startsWith('mine') || isHollow, isFalls = name==='falls', isRooms = name==='rooms';
   const deep = (typeof DEEP!=='undefined') && DEEP.find(d=>d.name===name);
   skyDome.visible = sunDisc.visible = sun.visible = !inside;
-  hemi.intensity = isVoid ? 0.03 : isFalls ? 0.5 : isMine ? 0.3 : inside ? 0.06 : 1.0;
-  scene.fog.color.set(inside ? (isVoid ? 0x000000 : isFalls ? 0x0c1c26 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isFalls ? 8 : isMine ? 4 : inside ? 3 : 45; scene.fog.far = isVoid ? 17 : isFalls ? 70 : isMine ? 32 : inside ? 26 : 160;
+  hemi.intensity = isVoid ? 0.03 : isRooms ? 0.9 : isFalls ? 0.5 : isMine ? 0.3 : inside ? 0.06 : 1.0;
+  scene.fog.color.set(inside ? (isVoid ? 0x000000 : isRooms ? 0xb8a860 : isFalls ? 0x0c1c26 : deep ? deep.fog : isMine ? 0x1a120a : 0x040508) : 0xf3b98f); scene.fog.near = isVoid ? 1.5 : isRooms ? 6 : isFalls ? 8 : isMine ? 4 : inside ? 3 : 45; scene.fog.far = isVoid ? 17 : isRooms ? 40 : isFalls ? 70 : isMine ? 32 : inside ? 26 : 160;
   scene.background = inside ? new THREE.Color(0x040508) : null;
   scene.environment = inside ? null : envTex;
   flashlight.visible = inside;
@@ -2223,7 +2224,7 @@ function setLocation(name){
   if(typeof mineCurseOnLoc==='function') mineCurseOnLoc(name);
 }
 function startMode(m){
-  stopHollow(); if(typeof endMineCurse==='function') endMineCurse();
+  stopHollow(); if(typeof endMineCurse==='function') endMineCurse(); if(typeof endBackrooms==='function') endBackrooms();
   stopWeaver(); wevDone = false;
   stopCurse(); cursedSpot = null; if(redStay){ setRedWorld(false); redStay = false; }
   closePanel(); clearMonsters(); clearDolls();
@@ -4702,12 +4703,12 @@ const subsCv = document.createElement('canvas'); subsCv.width = 1024; subsCv.hei
 const subsTex = new THREE.CanvasTexture(subsCv); subsTex.colorSpace = THREE.SRGBColorSpace;
 const subsMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.125), new THREE.MeshBasicMaterial({map:subsTex, transparent:true, depthTest:false, fog:false}));
 subsMesh.position.set(0, -0.28, -1.1); subsMesh.renderOrder = 60; subsMesh.visible = false; camera.add(subsMesh);
-function showSubs(t){
+function showSubs(t, col){
   const el = $('subs');
   el.textContent = t; el.style.opacity = t ? 1 : 0;
   const x = subsCv.getContext('2d'); x.clearRect(0,0,1024,128);
   if(t){ x.font = 'bold 54px sans-serif'; const w = Math.min(1000, x.measureText(t).width + 50); x.fillStyle = 'rgba(0,0,0,0.75)'; x.fillRect(512-w/2, 22, w, 84);
-    x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 66); }
+    x.fillStyle = col || '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 66); }
   subsTex.needsUpdate = true; subsMesh.visible = !!t && mode==='vr';
 }
 function lagSubs(text, total){
@@ -4863,6 +4864,202 @@ function mineCurseTick(dt, now){
   }
 }
 
+// ================= the backrooms: sometimes, when you fall under the map =================
+const BR_CHANCE = 0.20;
+const ROOMS = beginLoc('rooms'); ROOMS.group.visible = false;
+const BR_SPAWN = new V3(0, 0, 3), BR_END = -75, PBBV_POS = new V3(0, 0, -84);
+{
+  const buckets = {wall:[], carpet:[], ceil:[], furn:[], glow:[], black:[]};
+  const geo = (g, x, y, z, col)=>{ g.translate(x, y, z); if(col){ const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n*3); for(let i=0;i<n;i++) a.set([c.r,c.g,c.b], i*3); g.setAttribute('color', new THREE.BufferAttribute(a,3)); } return g; };
+  const box = (b, x0,x1,y0,y1,z0,z1, solidIt=true, col)=>{
+    const w = Math.abs(x1-x0), h = Math.abs(y1-y0), d = Math.abs(z1-z0);
+    b.push(geo(new THREE.BoxGeometry(w,h,d), (x0+x1)/2, (y0+y1)/2, (z0+z1)/2, col));
+    if(solidIt) ROOMS.boxes.push(new THREE.Box3(new V3(Math.min(x0,x1),Math.min(y0,y1),Math.min(z0,z1)), new V3(Math.max(x0,x1),Math.max(y0,y1),Math.max(z0,z1))));
+  };
+  const F = (w,h,d,x,y,z,col,solidIt)=>box(buckets.furn, x-w/2,x+w/2, y,y+h, z-d/2,z+d/2, !!solidIt, col);
+  const ball = (r,x,y,z,col)=>buckets.furn.push(geo(new THREE.SphereGeometry(r,10,8), x,y,z,col));
+  const H = 2.8, T = 0.1;
+  // start room, corridor floor and ceiling
+  box(buckets.carpet, -6,6, -0.2,0, -76,5.2);
+  box(buckets.ceil, -6,6, H,H+0.2, -76,5.2);
+  box(buckets.wall, -3.1,3.1, 0,H, 5,5.1); box(buckets.wall, -3.1,-3, 0,H, 0,5); box(buckets.wall, 3,3.1, 0,H, 0,5);
+  box(buckets.wall, -3,-1.5, 0,H, -0.05,0.05); box(buckets.wall, 1.5,3, 0,H, -0.05,0.05);
+  for(let z=2.5; z>BR_END; z-=5) box(buckets.glow, -0.5,0.5, H-0.02,H, z-0.6,z+0.6, false);
+  // 49 doors along the corridor, a different room behind each one
+  let seed = 7; const rnd = ()=>((seed = (seed*9301 + 49297) % 233280) / 233280);
+  const chair = (x,z,col,up)=>{ if(up){ F(0.45,0.05,0.45,x,H-0.5,z,col); F(0.45,0.5,0.05,x,H-0.5,z+0.2,col); for(const [a,b] of [[-0.2,-0.2],[0.2,-0.2],[-0.2,0.2],[0.2,0.2]]) F(0.04,0.45,0.04,x+a,H-0.45,z+b,col); }
+    else { F(0.45,0.05,0.45,x,0.45,z,col); F(0.45,0.5,0.05,x,0.5,z+0.2,col); for(const [a,b] of [[-0.2,-0.2],[0.2,-0.2],[-0.2,0.2],[0.2,0.2]]) F(0.04,0.45,0.04,x+a,0,z+b,col); } };
+  for(let i=1;i<=49;i++){
+    const left = i % 2 === 1, k = left ? (i-1)/2 : i/2 - 1;
+    const zc = -1.5 - 3*k, s = left ? -1 : 1;
+    const xin = 1.5*s, xout = 5.5*s, xm = 3.5*s;
+    // corridor wall with the door hole, divider walls, back wall
+    box(buckets.wall, xin, xin+T*s, 0,H, zc-1.5, zc-0.5); box(buckets.wall, xin, xin+T*s, 0,H, zc+0.5, zc+1.5); box(buckets.wall, xin, xin+T*s, 2.1,H, zc-0.5, zc+0.5);
+    box(buckets.wall, xin, xout, 0,H, zc-1.5-0.05, zc-1.5+0.05);
+    box(buckets.wall, xout, xout+T*s, 0,H, zc-1.5, zc+1.5);
+    F(0.9,0.1,0.06, xin+0.06*s, 2.1, zc, 0x5a4a2a);    // door frame top
+    const lab = labelSprite(String(i), '#3a2a10'); lab.position.set(xin+0.2*s, 2.45, zc); lab.scale.multiplyScalar(0.45); ROOMS.group.add(lab);
+    const theme = i===1 ? 0 : Math.floor(rnd()*14);
+    const r = ()=>rnd()-0.5;
+    if(theme !== 5) box(buckets.glow, xm-0.4, xm+0.4, H-0.02, H, zc-0.4, zc+0.4, false);
+    switch(theme){
+      case 0: break;                                                                                   // empty
+      case 1: for(let a=0;a<6;a++) chair(xm+Math.cos(a)*1.1, zc+Math.sin(a)*1.0, 0x8a6a4a); break;       // chairs in a circle
+      case 2: F(1.4,0.08,0.9, xm,0.75,zc, 0x6a4a2a, true); for(const [a,b] of [[-0.6,-0.4],[0.6,-0.4],[-0.6,0.4],[0.6,0.4]]) F(0.06,0.75,0.06,xm+a,0,zc+b,0x5a3a20); chair(xm-0.4,zc-0.8,0x8a6a4a); chair(xm+0.4,zc+0.8,0x8a6a4a); break;
+      case 3: for(let n=0;n<9;n++) F(0.55,0.5,0.55, xm+r()*2.6, (n%3)*0.5, zc+r()*2.2, 0xb08a58, true); break;   // cardboard boxes
+      case 4: F(3.8,0.02,2.9, xm,0,zc, 0x8a0a0a); F(0.04,H,2.9, xout-0.06*s,0,zc, 0x6a0000); break;                  // red room
+      case 5: F(3.8,0.02,2.9, xm,0,zc, 0x0a0a0a); F(0.04,H,2.9, xout-0.06*s,0,zc, 0x050505); break;                  // dark room
+      case 6: F(0.8,0.55,0.4, xm+1.2*s,0.6,zc, 0x1a1a1a, true); F(0.6,0.6,0.4, xm+1.2*s,0,zc, 0x3a2a1a, true); box(buckets.glow, xm+1.2*s-0.3, xm+1.2*s+0.3, 0.65,1.1, zc-0.23, zc-0.21, false); chair(xm-0.3*s, zc, 0x8a6a4a); break;  // old TV
+      case 7: F(3.0,0.03,2.2, xm,0.005,zc, 0x2a6aa8); break;                                                         // pool
+      case 8: for(const [a,b] of [[-1,-0.8],[1,-0.8],[-1,0.8],[1,0.8]]) F(0.35,H,0.35, xm+a,0,zc+b, 0xd8c890, true); break;   // pillars
+      case 9: F(1.0,0.35,2.0, xm+0.8*s,0,zc, 0x6a4a3a, true); F(0.95,0.15,1.9, xm+0.8*s,0.35,zc, 0xe8e0d0); F(0.6,0.12,0.35, xm+0.8*s,0.5,zc-0.75, 0xffffff); break;  // bed
+      case 10: chair(xm-0.6, zc, 0x8a6a4a, true); chair(xm+0.6, zc-0.5, 0x8a6a4a, true); chair(xm, zc+0.7, 0x8a6a4a, true); break;   // chairs on the ceiling
+      case 11: F(0.06,0.7,0.45, xout-0.05*s,0,zc, 0x4a3a2a); F(0.08,0.05,0.5, xout-0.05*s,0.7,zc, 0x2a1a0a); break;   // a tiny door
+      case 12: for(let n=0;n<26;n++) ball(0.14, xm+r()*3.2, 0.14, zc+r()*2.4, [0xff4040,0x40a0ff,0xffd040,0x40d060][n%4]); break;   // balls
+      case 13: F(0.06,2.0,0.9, xout-0.05*s,0,zc-0.8, 0x5a4a2a); F(0.06,2.0,0.9, xout-0.05*s,0,zc+0.8, 0x5a4a2a); break;   // doors painted on the wall
+    }
+  }
+  // the right side of the last segment, and the end wall with door 50
+  { const zc = -1.5 - 3*24; box(buckets.wall, 1.5,1.6, 0,H, zc-1.5,zc+1.5); }
+  box(buckets.wall, -1.5,-0.5, 0,H, BR_END-0.05,BR_END+0.05); box(buckets.wall, 0.5,1.5, 0,H, BR_END-0.05,BR_END+0.05); box(buckets.wall, -0.5,0.5, 2.1,H, BR_END-0.05,BR_END+0.05);
+  box(buckets.wall, -1.6,-1.5, 0,H, BR_END, BR_END+1.5); box(buckets.wall, 1.5,1.6, 0,H, BR_END, BR_END+1.5);
+  { const lab = labelSprite('50', '#3a2a10'); lab.position.set(0, 2.45, BR_END+0.15); lab.scale.multiplyScalar(0.5); ROOMS.group.add(lab); }
+  // behind door 50: not even a room, just black
+  box(buckets.black, -12,12, -0.3,0, -100,BR_END-0.05);
+  box(buckets.black, -12,12, 12,12.3, -100,BR_END-0.05, false);
+  box(buckets.black, -12.3,-12, -0.3,12, -100,BR_END); box(buckets.black, 12,12.3, -0.3,12, -100,BR_END); box(buckets.black, -12,12, -0.3,12, -100.3,-100);
+  box(buckets.black, -12,-1.5, -0.3,12, BR_END-0.1,BR_END-0.05, false); box(buckets.black, 1.5,12, -0.3,12, BR_END-0.1,BR_END-0.05, false); box(buckets.black, -1.5,1.5, H,12, BR_END-0.1,BR_END-0.05, false);
+  // merge everything into a few meshes (fast on Quest)
+  const wallTex = canvasTexture(256, 256, (x,w,h)=>{ x.fillStyle = '#cdbb6e'; x.fillRect(0,0,w,h); for(let i=0;i<w;i+=16){ x.fillStyle = i%32 ? 'rgba(120,100,40,0.10)' : 'rgba(255,240,170,0.18)'; x.fillRect(i,0,6,h); } for(let n=0;n<40;n++){ x.fillStyle = 'rgba(90,70,20,0.07)'; x.beginPath(); x.arc(Math.random()*w, Math.random()*h, 6+Math.random()*30, 0, 6.3); x.fill(); } });
+  const carpTex = canvasTexture(256, 256, (x,w,h)=>{ x.fillStyle = '#9a8a5a'; x.fillRect(0,0,w,h); for(let n=0;n<4000;n++){ x.fillStyle = `rgba(${60+Math.random()*60|0},${50+Math.random()*50|0},20,0.25)`; x.fillRect(Math.random()*w, Math.random()*h, 2, 2); } });
+  carpTex.wrapS = carpTex.wrapT = THREE.RepeatWrapping; carpTex.repeat.set(4, 30);
+  const mats = {
+    wall: new THREE.MeshStandardMaterial({map:wallTex, roughness:0.9}),
+    carpet: new THREE.MeshStandardMaterial({map:carpTex, roughness:1}),
+    ceil: new THREE.MeshStandardMaterial({color:0xd8d0b0, roughness:0.9}),
+    furn: new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.8}),
+    glow: new THREE.MeshBasicMaterial({color:0xfff6d8}),
+    black: new THREE.MeshBasicMaterial({color:0x000000, fog:false}),
+  };
+  ROOMS.glowMat = mats.glow;
+  for(const [k, list] of Object.entries(buckets)){
+    if(!list.length) continue;
+    const g = BufferGeometryUtils.mergeGeometries(list, false);
+    const m = new THREE.Mesh(g, mats[k]); m.receiveShadow = k!=='glow' && k!=='black'; ROOMS.group.add(m);
+  }
+  ROOMS.lights = [];
+  for(let z=0; z>BR_END; z-=12){ const l = new THREE.PointLight(0xfff0c0, 7, 16, 1.6); l.position.set(0, H-0.3, z); ROOMS.group.add(l); ROOMS.lights.push(l); }
+  const pl = new THREE.PointLight(0xffffff, 1.2, 7, 2); pl.position.set(0, 2.5, PBBV_POS.z + 1.5); ROOMS.group.add(pl);
+}
+// the dark vignette for VR (the screen uses a blur instead)
+const vigCv = document.createElement('canvas'); vigCv.width = vigCv.height = 256;
+{ const x = vigCv.getContext('2d'), g = x.createRadialGradient(128,128,40,128,128,128); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(10,8,0,0.92)'); x.fillStyle = g; x.fillRect(0,0,256,256); }
+const vigMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(vigCv), transparent:true, depthTest:false, fog:false}));
+vigMesh.position.set(0, 0, -0.35); vigMesh.renderOrder = 59; vigMesh.visible = false; camera.add(vigMesh);
+
+var br = null, subsShake = 0;
+function breathe(times){
+  if(!actx) return;
+  if(!noiseBuf){ const n = actx.sampleRate; noiseBuf = actx.createBuffer(1,n,n); const d = noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i] = Math.random()*2-1; }
+  let t = actx.currentTime + 0.2;
+  for(let k=0;k<times;k++){
+    for(const [len, f, v] of [[0.75, 1100, 0.22], [0.95, 650, 0.18]]){        // in, out
+      const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.2;
+      const g = actx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + len*0.4); g.gain.linearRampToValueAtTime(0, t + len);
+      s.connect(bp).connect(g).connect(actx.destination); s.start(t); s.stop(t + len + 0.05);
+      t += len + 0.08;
+    }
+    t += 0.1 + k*0.12;      // slows down as you calm down
+  }
+}
+function brHum(on){
+  if(!actx) return;
+  if(on && !br.hum){
+    const g = actx.createGain(); g.gain.value = 0; g.connect(actx.destination);
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.connect(g);
+    const o1 = actx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 60; o1.connect(lp); o1.start();
+    const o2 = actx.createOscillator(); o2.type = 'square'; o2.frequency.value = 120.4; const g2 = actx.createGain(); g2.gain.value = 0.35; o2.connect(g2).connect(lp); o2.start();
+    g.gain.setTargetAtTime(0.045, actx.currentTime, 1.5);
+    br.hum = {g, o1, o2};
+  }else if(!on && br && br.hum){
+    const h = br.hum; br.hum = null;
+    try{ h.g.gain.setTargetAtTime(0, actx.currentTime, 0.05); setTimeout(()=>{ try{ h.o1.stop(); h.o2.stop(); }catch{} }, 500); }catch{}
+  }
+}
+function brBlur(px){
+  renderer.domElement.style.filter = px > 0 && mode==='flat' ? `blur(${px}px) sepia(0.15)` : '';
+  vigMesh.visible = px > 0 && mode==='vr';
+}
+function fellUnderMap(){
+  if(!br && gameMode==='hub' && !mc && !hol && curLoc!==ROOMS && !dead && Math.random() < BR_CHANCE){ enterBackrooms(); return; }
+  respawn();
+}
+function enterBackrooms(){
+  br = {stage:'wake', t:performance.now(), hum:null, pb:null, flick:0};
+  setBlack(1);
+  for(const g of grabs) if(g.prop) g.prop.loc = 'rooms';
+  setLocation('rooms');
+  rig.position.copy(BR_SPAWN); vel.set(0,0,0); history.length = 0; hands.forEach(h=>h.touching=false);
+  curSpawn.copy(BR_SPAWN);
+  if(mode==='flat'){ yaw = 0; pitch = 0.1; }
+  brBlur(3.5); breathe(5);
+  setTimeout(()=>setBlack(0), 1200);
+  // pbbv: a player standing still behind door 50
+  if(!br.pb){
+    const pb = makeAvatar({id:'pbbv', n:'pbbv', c:'#7a7a7a', lv:0, h:[PBBV_POS.x, 1.55, PBBV_POS.z, Math.PI], l:[PBBV_POS.x-0.35, 0.9, PBBV_POS.z+0.15], r:[PBBV_POS.x+0.35, 0.9, PBBV_POS.z+0.15]});
+    if(pb.model) poseModelAvatar(pb); else { pb.headG.position.copy(pb.head); pb.headG.rotation.y = Math.PI; pb.torso.position.set(pb.head.x, pb.head.y-0.55, pb.head.z); pb.hs.forEach((m,i)=>m.position.copy(i ? pb.r : pb.l)); pb.arms.forEach(m=>m.visible = false); }
+    pb.root.remove(pb.label); pb.label = labelSprite('pbbv', '#ffffff'); pb.label.position.set(pb.head.x, pb.head.y+0.45, pb.head.z); pb.root.add(pb.label);
+    scene.remove(pb.root); ROOMS.group.add(pb.root);
+    br.pb = pb;
+  }
+}
+function endBackrooms(){
+  if(!br) return;
+  brHum(false); brBlur(0);
+  if(br.pb){ ROOMS.group.remove(br.pb.root); }
+  br = null;
+}
+function brTick(dt, now){
+  // red shaking subtitles
+  if(subsShake > 0){
+    const jx = (Math.random()-0.5)*10, jy = (Math.random()-0.5)*6;
+    $('subs').style.transform = `translateX(calc(-50% + ${jx}px)) translateY(${jy}px)`;
+    subsMesh.position.set((Math.random()-0.5)*0.012, -0.28 + (Math.random()-0.5)*0.008, -1.1);
+    if(now > subsShake){ subsShake = 0; showSubs(''); $('subs').style.transform = 'translateX(-50%)'; $('subs').style.color = '#fff'; }
+  }
+  if(!br) return;
+  if(mode==='menu'){ endBackrooms(); return; }
+  const el = (now - br.t)/1000;
+  if(br.stage==='wake'){
+    brBlur(Math.max(1.3, 3.5 - el*0.4));
+    if(el > 4){ br.stage = 'walk'; brHum(true); }
+    return;
+  }
+  // the lights flicker now and then
+  br.flick -= dt;
+  if(br.flick <= 0){ br.flick = 2 + Math.random()*6; const l = ROOMS.lights[Math.random()*ROOMS.lights.length|0]; const i0 = l.intensity; l.intensity = 0.4; setTimeout(()=>{ l.intensity = i0; }, 80 + Math.random()*200); if(br.hum) br.hum.g.gain.value *= 0.5; }
+  if(br.stage==='walk'){
+    camera.getWorldPosition(head);
+    if(head.z < BR_END - 2.5){ br.stage = 'seen'; br.t = now; }
+    return;
+  }
+  if(br.stage==='seen' && el > 2.2){
+    br.stage = 'gone';
+    setBlack(1);
+    setTimeout(()=>{
+      endBackrooms();
+      for(const g of grabs) if(g.prop) g.prop.loc = 'jungle';
+      setLocation('jungle');
+      curSpawn.copy(JUNGLE_SPAWN); rig.position.copy(JUNGLE_SPAWN); vel.set(0,0,0); history.length = 0; hands.forEach(h=>h.touching=false);
+      setTimeout(()=>{
+        setBlack(0);
+        $('subs').style.color = '#ff2020'; showSubs('What was that?', '#ff2020'); subsShake = performance.now() + 4000;
+      }, 900);
+    }, 1500);
+  }
+}
+
 initRoles();
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
@@ -4891,6 +5088,7 @@ function gameTick(dt, now){
   voiceTick(dt);
   fallsTick(dt, now);
   mineCurseTick(dt, now);
+  brTick(dt, now);
   jungleTick(dt, now);
   ecoTick(dt, now);
   eco2Tick(now);
@@ -5233,7 +5431,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 51;
+const GAME_VERSION = 52;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
