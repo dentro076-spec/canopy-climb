@@ -71,7 +71,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 53</small>
+    <small style="opacity:.6">Version 54</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.</p>
   </div>
 </div>
@@ -4527,14 +4527,17 @@ const sa = {p:new V3(), q:new THREE.Quaternion(), s:new V3(), qU:new THREE.Quate
 function ensureSelfBody(){
   if(selfBody || !playerModel) return selfBody;
   const body = SkeletonUtils.clone(playerModel.scene);
-  const mats = []; body.traverse(o=>{ if(o.isMesh){ o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); mats.push(o.material); } });
+  const clip = new THREE.Plane(new V3(0,-1,0), 0); renderer.localClippingEnabled = true;
+  const mats = []; body.traverse(o=>{ if(o.isMesh){ o.frustumCulled = false; o.castShadow = false; o.material = o.material.clone(); o.material.clippingPlanes = [clip]; mats.push(o.material); } });
   const fur = mats.find(m=>m.name==='Gilla_Body') || mats[0]; fur.color.copy(tintFor(me.color));
   body.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(body), eyeY = (bb.max.y - body.position.y)*0.87;
   const hb = findBone(body, /^head_/); if(hb) hb.scale.setScalar(0.001);             // no head in front of your eyes
-  const arm = (u,l,hh)=>{ const U = findBone(body,u), L = findBone(body,l), Hd = findBone(body,hh); if(!U || !L || !Hd) return null;
-    return {U, L, H:Hd, uq:U.quaternion.clone(), lq:L.quaternion.clone(), hq:Hd.quaternion.clone(), us:U.scale.clone(), ls:L.scale.clone(), hs:Hd.scale.clone()}; };
-  selfBody = {body, fur, eyeY, color:me.color, arms:{left:arm(/^upperarm_L/,/^lowerarm_L/,/^hand_L/), right:arm(/^upperarm_R/,/^lowerarm_R/,/^hand_R/)}};
+  const arm = (u,l,hh,side)=>{ const U = findBone(body,u), L = findBone(body,l), Hd = findBone(body,hh); if(!U || !L || !Hd) return null;
+    const fing = {}; for(const f of ['index','pinkie','thumb']) fing[f] = [1,2,3].map(k=>findBone(body, new RegExp('^'+f+k+'_'+side))).filter(Boolean);
+    return {U, L, H:Hd, side, fing, uq:U.quaternion.clone(), lq:L.quaternion.clone(), hq:Hd.quaternion.clone(), us:U.scale.clone(), ls:L.scale.clone(), hs:Hd.scale.clone(),
+      fq: Object.fromEntries(Object.entries(fing).map(([k,v])=>[k, v.map(b=>b.quaternion.clone())])), off:null, axes:null}; };
+  selfBody = {body, fur, eyeY, clip, color:me.color, arms:{left:arm(/^upperarm_L/,/^lowerarm_L/,/^hand_L/,'L'), right:arm(/^upperarm_R/,/^lowerarm_R/,/^hand_R/,'R')}};
   body.visible = false; scene.add(body);
   return selfBody;
 }
@@ -4543,12 +4546,14 @@ function poseSelfVR(){
   if(sb.color !== me.color){ sb.color = me.color; sb.fur.color.copy(tintFor(me.color)); }
   camera.getWorldPosition(head); camera.getWorldDirection(fwd);
   sb.body.visible = true;
+  sb.clip.constant = head.y - 0.14;
   sb.body.position.copy(head).addScaledVector(UP, -sb.eyeY);
   sb.body.rotation.set(0, Math.atan2(-fwd.x, -fwd.z) + Math.PI, 0);
   for(const a of Object.values(sb.arms)) if(a){
     a.U.matrixAutoUpdate = a.L.matrixAutoUpdate = a.H.matrixAutoUpdate = true;
     a.U.quaternion.copy(a.uq); a.L.quaternion.copy(a.lq); a.H.quaternion.copy(a.hq);
     a.U.scale.copy(a.us); a.L.scale.copy(a.ls); a.H.scale.copy(a.hs);
+    for(const k in a.fing) a.fing[k].forEach((b,i)=>b.quaternion.copy(a.fq[k][i]));
   }
   sb.body.updateMatrixWorld(true);
   for(const h of hands){
@@ -4569,8 +4574,13 @@ function poseSelfVR(){
     sa.d1.copy(T).sub(E); const lf = sa.d1.length(); sa.d1.normalize();
     sa.qd.setFromUnitVectors(sa.d0, sa.d1); const qLw = sa.qd.clone().multiply(sa.qL);
     sa.wL.compose(gone ? sa.S : E, qLw, sa.s.set(sa.sL.x, sa.sL.y*(gone ? 0.001 : lf/(lf0||1)), sa.sL.z));
-    // hand: keeps its shape, turns with the forearm
-    const qHw = qLw.clone().multiply(sa.qL.clone().invert().multiply(sa.qH));
+    // hand: turns exactly like your controller
+    if(!a.off) selfHandSetup(a, sa.H0, sa.qH);
+    const qHw = h.vis.quaternion.clone().multiply(a.off);
+    // fingers: trigger = index, grip = the rest, touching the stick or A/B = thumb
+    const gp = h.src.gamepad, bt = gp?.buttons || [];
+    const curl = {index: bt[0]?.value || 0, pinkie: bt[1]?.value || 0, thumb: (bt[3]?.touched || bt[4]?.touched || bt[5]?.touched || bt[3]?.pressed) ? 1 : 0};
+    for(const k in a.fing) a.fing[k].forEach((b,i)=>{ const ax = a.axes[k][i]; if(ax) b.quaternion.copy(a.fq[k][i]).multiply(sa.qd.setFromAxisAngle(ax, (k==='thumb' ? 0.7 : 1.15)*curl[k])); });
     sa.wH.compose(gone ? sa.S : T, qHw, gone ? sa.s.set(0.001,0.001,0.001) : sa.sH);
     a.U.matrixAutoUpdate = a.L.matrixAutoUpdate = a.H.matrixAutoUpdate = false;
     a.U.matrix.copy(sa.inv.copy(a.U.parent.matrixWorld).invert().multiply(sa.wU));
@@ -4579,6 +4589,30 @@ function poseSelfVR(){
     a.U.updateMatrixWorld(true);
   }
   return true;
+}
+function selfHandSetup(a, H0, qHrest){
+  // works out how the model hand sits on your controller: fingers forward, thumb up
+  const P = b=>b.getWorldPosition(new V3());
+  const f = (a.fing.index[0] ? P(a.fing.index[0]) : P(a.H).add(new V3(0,0,-0.1))).sub(H0).normalize();
+  let t = (a.fing.thumb[0] ? P(a.fing.thumb[0]) : P(a.H).add(new V3(0,0.1,0))).sub(H0);
+  t.addScaledVector(f, -t.dot(f)).normalize();
+  camera.getWorldDirection(fwd); const F = new V3(fwd.x, 0, fwd.z).normalize(), U = new V3(0,1,0);
+  const B1 = new THREE.Matrix4().makeBasis(f, t, new V3().crossVectors(f, t)), B2 = new THREE.Matrix4().makeBasis(F, U, new V3().crossVectors(F, U));
+  const R = new THREE.Quaternion().setFromRotationMatrix(B2.multiply(B1.transpose()));
+  const yawQ = new THREE.Quaternion().setFromAxisAngle(U, Math.atan2(-fwd.x, -fwd.z));
+  a.off = yawQ.invert().multiply(R.multiply(qHrest.clone()));
+  // finger bend axes (in each bone's own frame), bending toward the palm
+  const palm = a.side==='R' ? new V3().crossVectors(t, f) : new V3().crossVectors(f, t);
+  a.axes = {};
+  for(const k in a.fing){
+    a.axes[k] = a.fing[k].map((b,i,arr)=>{
+      const p0 = P(b), nx = arr[i+1] ? P(arr[i+1]) : null, pv = i ? P(arr[i-1]) : H0;
+      const dir = (nx ? nx.sub(p0) : p0.clone().sub(pv)).normalize();
+      const ax = new V3().crossVectors(dir, palm); if(ax.lengthSq() < 1e-6) return null; ax.normalize();
+      const qb = b.getWorldQuaternion(new THREE.Quaternion()).invert();
+      return ax.applyQuaternion(qb).normalize();
+    });
+  }
 }
 function hideSelfBody(){ if(selfBody) selfBody.body.visible = false; }
 let stepAcc = 0.7;
@@ -5517,7 +5551,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 53;
+const GAME_VERSION = 54;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
