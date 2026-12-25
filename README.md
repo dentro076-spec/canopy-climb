@@ -19,3 +19,4 @@ Move with long ape arms, climb trees, bounce on mushrooms, collect fruit, mine g
 - Curse music: "fighting back to gilla ghosts" by Fonox, used with permission.
 - Built with [three.js](https://threejs.org/) and [PeerJS](https://peerjs.com/).
 - Mine ghost voice ("Hello? Anybody there?"): made by the game's creator
+- The Other: [My custom monster (The Other)](https://sketchfab.com/3d-models/my-custom-monster-the-other-77183139d59d41d4913c56f8e5316e51) by WrittenBonus3946, CC BY 4.0.
