@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Canopy climb VR</title>
+<title>Opilka</title>
 <meta name="claude:search" content="A WebXR virtual reality game for Meta Quest, phones and computers where you move with long ape arms, climb trees, bounce on giant mushrooms and collect glowing fruit. Make a private room with a code, set a nickname, add friends by code and play tag together. Arm locomotion game in the style of gorilla movement VR games.">
 <style>
 :root{color-scheme:dark;--bg:#2a1830;--card:#1d0f24ee;--ink:#fff4e6;--acc:#ffd84a;--sub:#ffb36b;--line:#4a3550}
@@ -26,6 +26,62 @@ small{display:block;opacity:.85;min-height:1.5em}
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
+<div id="loading" style="position:fixed;inset:0;background:#000;z-index:200;transition:opacity .8s"><canvas id="ldc" style="width:100%;height:100%;display:block;image-rendering:pixelated"></canvas></div>
+<script>
+(function(){
+  // Opilka loading screen: pixel ape in a Santa hat, falling pixel snow, a green bar
+  const cv = document.getElementById('ldc'), x = cv.getContext('2d');
+  const S = 64, head = document.createElement('canvas'); head.width = head.height = S; const h = head.getContext('2d');
+  let seed = 5; const rnd = ()=>((seed = (seed*9301 + 49297) % 233280) / 233280);
+  const px = (X,Y,c)=>{ h.fillStyle = c; h.fillRect(X,Y,1,1); };
+  const jit = (r,g,b,a)=>{ const k = (rnd()-0.5)*a; return `rgb(${Math.max(0,Math.min(255,r+k))|0},${Math.max(0,Math.min(255,g+k))|0},${Math.max(0,Math.min(255,b+k))|0})`; };
+  for(let Y=0;Y<S;Y++) for(let X=0;X<S;X++){
+    const dx = (X-32)/18, dy = (Y-38)/19;
+    if(dx*dx + dy*dy < 1) px(X,Y, jit(40,120,220,50));                                       // blue fur
+    const ex = (X-32)/12, ey = (Y-41)/13;
+    if(ex*ex + ey*ey < 1 && Y > 31) px(X,Y, jit(165,165,170,40));                            // grey face
+    for(const cx of [26,38]){ const ox = (X-cx)/4.2, oy = (Y-38)/3.2; if(ox*ox + oy*oy < 1) px(X,Y, jit(28,22,26,20)); }   // eyes
+    if((X===25 || X===37) && Y===37) px(X,Y,'#e8e8ea');                                       // eye shine
+    if((X===30 || X===34) && Y===44) px(X,Y,'#4a4a50');                                       // nose
+    if(Y===49 && X>27 && X<37) px(X,Y,'#3a3036');                                              // mouth
+    for(const cx of [13,51]){ const ox = (X-cx)/4, oy = (Y-38)/5; if(ox*ox + oy*oy < 1) px(X,Y, jit(150,150,158,40)); }   // ears
+    { const hx = (X-34)/19, hy = (Y-24)/15; const dome = Y < 24 && hx*hx + hy*hy < 1;          // hat: round top
+      const t = (X-12)/22, tipY = 22 - t*14, tipW = 1.5 + t*6;                                   // droopy tip to the left
+      const tip = X >= 12 && X <= 34 && Math.abs(Y - tipY) < tipW && Y < 24;
+      if(dome || tip) px(X,Y, jit(215,30,40,45)); }
+    if(Y>=22 && Y<27 && X>12 && X<53) px(X,Y, jit(240,240,240,25));                           // white trim
+    const bx = (X-11)/4.5, by = (Y-22)/4.5; if(bx*bx + by*by < 1) px(X,Y, jit(245,245,245,20));  // pompom
+  }
+  const txt = (t, font, col, w, hh)=>{ const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5a0a10'; g.fillText(t, w/2+1, hh/2+1); g.fillStyle = col; g.fillText(t, w/2, hh/2); return c; };
+  const title = txt('OPILKA', 'italic bold 20px monospace', '#ff3040', 120, 26);
+  const flakes = []; for(let i=0;i<140;i++) flakes.push({x:Math.random(), y:Math.random(), s:1+Math.random()*2, v:0.02+Math.random()*0.05, d:Math.random()*6});
+  const t0 = performance.now(); let shown = 0;
+  window.__loadP = window.__loadP || 0;
+  function frame(now){
+    const W = cv.width = innerWidth, H = cv.height = innerHeight; x.imageSmoothingEnabled = false;
+    x.fillStyle = '#000'; x.fillRect(0,0,W,H);
+    const dt = 1/60;
+    for(const f of flakes){ f.y += f.v*dt; f.x += Math.sin(now*0.001 + f.d)*0.0004; if(f.y > 1){ f.y = 0; f.x = Math.random(); }
+      x.fillStyle = f.s > 2.4 ? '#ffffff' : '#c8d0ff'; const z = Math.round(f.s*Math.max(2, H/360)); x.fillRect(Math.round(f.x*W), Math.round(f.y*H), z, z); }
+    const sc = Math.max(3, Math.floor(Math.min(W, H)*0.55 / S));
+    x.drawImage(head, Math.round(W/2 - S*sc/2), Math.round(H*0.43 - S*sc/2 - sc*4), S*sc, S*sc);
+    const ts = Math.max(2, Math.floor(Math.min(W/240, H/150)));
+    x.drawImage(title, Math.round(W/2 - 60*ts), Math.round(H*0.78 - 13*ts), 120*ts, 26*ts);
+    // progress: page loading first, then the models
+    const timeP = Math.min(35, (now - t0)/120);
+    const target = Math.max(timeP, window.__loadP || 0);
+    shown += (target - shown)*0.08; const p = Math.min(100, Math.round(shown));
+    const lt = txt(`LOADING ${p}%`, 'bold 10px monospace', '#ffd84a', 90, 14);
+    x.drawImage(lt, Math.round(W/2 - 45*ts*0.8), Math.round(H*0.86 - 7*ts*0.8), 90*ts*0.8, 14*ts*0.8);
+    const n = 30, bw = Math.min(W*0.4, 480), seg = bw/n, by = Math.round(H*0.905);
+    for(let i=0;i<n;i++){ x.fillStyle = i < p/100*n ? '#3adf4a' : '#103a14'; x.fillRect(Math.round(W/2 - bw/2 + i*seg), by, Math.max(2, Math.round(seg-2)), Math.max(6, Math.round(H*0.014))); }
+    if(window.__loadDone && p >= 99 && now - t0 > 2200){ const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(()=>el.remove(), 900); return; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
 <style>
 #menu{position:fixed;inset:0;overflow-y:auto;display:flex;justify-content:center;align-items:flex-start;padding:16px;background:linear-gradient(90deg,#1d0f24cc,#1d0f2433)}
 .card{width:min(560px,100%);background:var(--card);border:2px solid var(--line);border-radius:22px;padding:22px;margin-block:auto}
@@ -45,7 +101,7 @@ small{display:block;opacity:.85;min-height:1.5em}
 </style>
 <div id="menu">
   <div class="card">
-    <h1>Canopy climb</h1>
+    <h1>Opilka</h1>
     <p class="lead">Move with long ape arms. Climb, bounce, grab the fruit, and play tag with friends in a private room.</p>
     <div class="row" style="margin-top:12px">
       <button id="vr" class="big" disabled>Loading…</button>
@@ -71,7 +127,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 62</small>
+    <small style="opacity:.6">Version 63</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission., The Other: <a style="color:inherit" href="https://sketchfab.com/3d-models/my-custom-monster-the-other-77183139d59d41d4913c56f8e5316e51">My custom monster (The Other)</a> by WrittenBonus3946 (CC BY 4.0)</p>
   </div>
 </div>
@@ -5485,6 +5541,12 @@ function forestTick(dt, now){
   }
 }
 
+{ const t0 = performance.now();
+  const step = ()=>{ const done = [playerModel, grinner, gillaStill, weaverModel, otherModel].filter(Boolean).length;
+    window.__loadP = 35 + done/5*65;
+    if(done === 5 || performance.now() - t0 > 15000){ window.__loadP = 100; window.__loadDone = true; return; }
+    setTimeout(step, 150); };
+  step(); }
 initRoles();
 function eco2Tick(now){
   if(mode==='menu' || dead) return;
@@ -5861,7 +5923,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 62;
+const GAME_VERSION = 63;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{

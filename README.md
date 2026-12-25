@@ -1,4 +1,4 @@
-# Canopy climb
+# Opilka
 
 A VR arm-locomotion game for Meta Quest that also plays on phones, tablets and computers (WebXR, runs in the browser).
 
