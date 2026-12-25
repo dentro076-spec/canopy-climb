@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Opilka</title>
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Opilka">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
 <meta name="claude:search" content="A WebXR virtual reality game for Meta Quest, phones and computers where you move with long ape arms, climb trees, bounce on giant mushrooms and collect glowing fruit. Make a private room with a code, set a nickname, add friends by code and play tag together. Arm locomotion game in the style of gorilla movement VR games.">
 <style>
 :root{color-scheme:dark;--bg:#2a1830;--card:#1d0f24ee;--ink:#fff4e6;--acc:#ffd84a;--sub:#ffb36b;--line:#4a3550}
@@ -125,7 +133,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 64</small>
+    <small style="opacity:.6">Version 65</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission., The Other: <a style="color:inherit" href="https://sketchfab.com/3d-models/my-custom-monster-the-other-77183139d59d41d4913c56f8e5316e51">My custom monster (The Other)</a> by WrittenBonus3946 (CC BY 4.0)</p>
   </div>
 </div>
@@ -5921,7 +5929,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 64;
+const GAME_VERSION = 65;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
