@@ -45,17 +45,14 @@ small{display:block;opacity:.85;min-height:1.5em}
     if((X===30 || X===34) && Y===44) px(X,Y,'#4a4a50');                                       // nose
     if(Y===49 && X>27 && X<37) px(X,Y,'#3a3036');                                              // mouth
     for(const cx of [13,51]){ const ox = (X-cx)/4, oy = (Y-38)/5; if(ox*ox + oy*oy < 1) px(X,Y, jit(150,150,158,40)); }   // ears
-    { const hx = (X-34)/19, hy = (Y-24)/15; const dome = Y < 24 && hx*hx + hy*hy < 1;          // hat: round top
-      const t = (X-12)/22, tipY = 22 - t*14, tipW = 1.5 + t*6;                                   // droopy tip to the left
-      const tip = X >= 12 && X <= 34 && Math.abs(Y - tipY) < tipW && Y < 24;
-      if(dome || tip) px(X,Y, jit(215,30,40,45)); }
-    if(Y>=22 && Y<27 && X>12 && X<53) px(X,Y, jit(240,240,240,25));                           // white trim
-    const bx = (X-11)/4.5, by = (Y-22)/4.5; if(bx*bx + by*by < 1) px(X,Y, jit(245,245,245,20));  // pompom
+    { const hx = (X-32)/19, hy = (Y-24)/14; if(Y < 24 && hx*hx + hy*hy < 1) px(X,Y, jit(215,30,40,45)); }   // round hat
+    { const tx = (X-32)/21; if(Y>=22 && Y<27 && tx*tx < 1) px(X,Y, jit(240,240,240,25)); }   // white trim
+    const bx = (X-32)/4.5, by = (Y-9)/4.5; if(bx*bx + by*by < 1) px(X,Y, jit(245,245,245,20));  // pompom on top
   }
   const txt = (t, font, col, w, hh)=>{ const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5a0a10'; g.fillText(t, w/2+1, hh/2+1); g.fillStyle = col; g.fillText(t, w/2, hh/2); return c; };
   const title = txt('OPILKA', 'italic bold 20px monospace', '#ff3040', 120, 26);
   const flakes = []; for(let i=0;i<140;i++) flakes.push({x:Math.random(), y:Math.random(), s:1+Math.random()*2, v:0.02+Math.random()*0.05, d:Math.random()*6});
-  const t0 = performance.now(); let shown = 0;
+  const t0 = performance.now(); let shown = 0, last = t0;
   window.__loadP = window.__loadP || 0;
   function frame(now){
     const W = cv.width = innerWidth, H = cv.height = innerHeight; x.imageSmoothingEnabled = false;
@@ -68,14 +65,15 @@ small{display:block;opacity:.85;min-height:1.5em}
     const ts = Math.max(2, Math.floor(Math.min(W/240, H/150)));
     x.drawImage(title, Math.round(W/2 - 60*ts), Math.round(H*0.78 - 13*ts), 120*ts, 26*ts);
     // progress: page loading first, then the models
-    const timeP = Math.min(35, (now - t0)/120);
+    const timeP = Math.min(35, (now - t0)/260);
     const target = Math.max(timeP, window.__loadP || 0);
-    shown += (target - shown)*0.08; const p = Math.min(100, Math.round(shown));
+    const rdt = Math.min(0.25, (now - last)/1000); last = now;
+    shown += Math.min(22*rdt, (target - shown)*(1 - Math.exp(-rdt*1.8))); if(target >= 100 && shown > 99.4) shown = 100; const p = Math.min(100, Math.round(shown));
     const lt = txt(`LOADING ${p}%`, 'bold 10px monospace', '#ffd84a', 90, 14);
     x.drawImage(lt, Math.round(W/2 - 45*ts*0.8), Math.round(H*0.86 - 7*ts*0.8), 90*ts*0.8, 14*ts*0.8);
     const n = 30, bw = Math.min(W*0.4, 480), seg = bw/n, by = Math.round(H*0.905);
     for(let i=0;i<n;i++){ x.fillStyle = i < p/100*n ? '#3adf4a' : '#103a14'; x.fillRect(Math.round(W/2 - bw/2 + i*seg), by, Math.max(2, Math.round(seg-2)), Math.max(6, Math.round(H*0.014))); }
-    if(window.__loadDone && p >= 99 && now - t0 > 2200){ const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(()=>el.remove(), 900); return; }
+    if(window.__loadDone && p >= 99 && now - t0 > 6000){ const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(()=>el.remove(), 900); return; }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -127,7 +125,7 @@ small{display:block;opacity:.85;min-height:1.5em}
     <div class="row"><input id="fcode" placeholder="Friend's code" maxlength="6" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="fadd">Add</button><button id="frefresh" class="sm">Refresh</button></div>
     <ul id="flist"></ul>
     <small id="netmsg">Connecting…</small>
-    <small style="opacity:.6">Version 63</small>
+    <small style="opacity:.6">Version 64</small>
     <p style="margin-top:14px;font-size:13px;opacity:.75">Player model: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-vr-player-model-official-f0a78397f2904d43ab702384c9ff2513">Gilla vr player model</a> by jlozano0137, <a style="color:inherit" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Monster and statue: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--grinner-gilla-fdbf82dd941e415daad73e9773e99071">Monster_ Grinner Gilla</a> by gaber123s, CC BY 4.0 (texture resized, a damaged part filled in). Cave Gilla: <a style="color:inherit" href="https://sketchfab.com/3d-models/gilla-271951d1d7fd40ae84fd17134dde57cd">gilla......</a> by THE MIMIC lover, CC BY 4.0. Weaver: <a style="color:inherit" href="https://sketchfab.com/3d-models/monster--weaver-gilla-2c40a9639310446ea02d6bf9fe3dfe7b">Monster_ Weaver Gilla</a> by Gilla AssetRipper, CC BY 4.0 (textures compressed). Textures compressed for the web. Curse music: "fighting back to gilla ghosts" by Fonox, used with permission., The Other: <a style="color:inherit" href="https://sketchfab.com/3d-models/my-custom-monster-the-other-77183139d59d41d4913c56f8e5316e51">My custom monster (The Other)</a> by WrittenBonus3946 (CC BY 4.0)</p>
   </div>
 </div>
@@ -5475,7 +5473,7 @@ function forestTick(dt, now){
   if(curLoc!==JUNGLE || mode==='menu') return;
   camera.getWorldPosition(head);
   const inF = head.z < DF.z0 - 3;
-  if(inF && !dfWasIn && !fe && gameMode==='hub' && !mc && !br && !hol && !dead && Math.random() < 0.15){
+  if(inF && !dfWasIn && !fe && gameMode==='hub' && !mc && !br && !hol && !dead && Math.random() < 0.24){
     fe = {stage:'call', pos:feSpot(), t:now, callT:1.5};
   }
   dfWasIn = inF;
@@ -5923,7 +5921,7 @@ async function setupVR(){
 applyQuality();
 loadModels();
 // ---------- update check (only on your own website, e.g. GitHub Pages) ----------
-const GAME_VERSION = 63;
+const GAME_VERSION = 64;
 async function checkUpdate(){
   if(window.claude || location.protocol==='file:') return;
   try{
